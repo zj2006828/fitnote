@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>型录 FIT NOTE · 平价穿搭手册（男女通用）</title>
+<meta name="description" content="按性别、身材、预算、季节与场景，输出严格结构化 JSON 的平价穿搭方案，含体型匹配模特与单品实物参考图。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="grain">
+
+<div class="atmosphere" aria-hidden="true"></div>
+
+<div class="page">
+
+  <header class="masthead reveal">
+    <div class="masthead__main">
+      <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭手册 &nbsp;·&nbsp; NO.002</p>
+      <h1>型录<span class="h1__dot">.</span></h1>
+      <p class="lede">填一次身材与预算，给你两套能直接照着买的搭配。<br>男女都能用 —— 单品都是国内常见基础款，不追潮牌、不超预算、不浮夸。</p>
+    </div>
+    <div class="masthead__side">
+      <div class="issue"><span>ISSUE</span><strong>02</strong><span>2026 / 全年</span></div>
+      <p class="side-note">规则内置 · 本地生成<br>体型模特 + 单品实物参考图</p>
+    </div>
+  </header>
+
+  <div class="rule-heavy" aria-hidden="true"></div>
+
+  <main class="layout">
+
+    <!-- ============ A 栏：信息录入 ============ -->
+    <aside class="col col-form reveal">
+      <div class="col-head">
+        <span class="num">A</span>
+        <h2>你的信息</h2>
+        <span class="hint">带 <b>*</b> 为必选</span>
+      </div>
+
+      <form id="form" novalidate>
+
+        <fieldset class="field">
+          <legend><span class="idx">01</span> 性别与基础数据 <em>选填</em></legend>
+          <div class="chips chips--gender" data-group="gender" data-mode="single" aria-label="性别">
+            <button type="button" class="chip" data-value="男" aria-pressed="false">男生</button>
+            <button type="button" class="chip" data-value="女" aria-pressed="false">女生</button>
+            <button type="button" class="chip is-on" data-value="不限" aria-pressed="true">不限 / 中性</button>
+          </div>
+          <div class="grid-3" style="margin-top:12px">
+            <label class="input-wrap">身高 <span>cm</span>
+              <input id="height" type="number" inputmode="numeric" min="120" max="220" placeholder="175">
+            </label>
+            <label class="input-wrap">体重 <span>kg</span>
+              <input id="weight" type="number" inputmode="numeric" min="30" max="180" placeholder="65">
+            </label>
+            <label class="input-wrap">年龄 <span>岁</span>
+              <input id="age" type="number" inputmode="numeric" min="12" max="70" placeholder="22">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">02</span> 体型特点 <em>可多选 · 实时匹配模特</em></legend>
+          <div class="chips" data-group="body" data-mode="multi" aria-label="体型特点">
+            <button type="button" class="chip" data-value="腿短" aria-pressed="false">腿短</button>
+            <button type="button" class="chip" data-value="梨形" aria-pressed="false">梨形</button>
+            <button type="button" class="chip" data-value="苹果形" aria-pressed="false">苹果形</button>
+            <button type="button" class="chip" data-value="头大" aria-pressed="false">头大</button>
+            <button type="button" class="chip" data-value="溜肩" aria-pressed="false">溜肩</button>
+            <button type="button" class="chip" data-value="偏胖" aria-pressed="false">偏胖</button>
+            <button type="button" class="chip" data-value="偏瘦" aria-pressed="false">偏瘦</button>
+            <button type="button" class="chip" data-value="无明显短板" aria-pressed="false">无明显短板</button>
+          </div>
+        </fieldset>
+
+        <!-- 体型 → 模特实时预览 -->
+        <section class="model-preview" id="modelPreview" aria-live="polite">
+          <div class="model-preview__head">
+            <span class="idx">MODEL</span>
+            <strong>与你体型相符的模特</strong>
+            <span class="model-preview__tag" id="modelTag">未选体型</span>
+          </div>
+          <div class="model-preview__figures" id="modelFigures"></div>
+          <p class="model-preview__hint" id="modelHint">选好上面的体型特点，这里会立刻出现对应身形的参考模特。</p>
+          <p class="model-preview__note">示意图仅用于比例参考，非本人照片；搭配规则按你选的体型同步生效。</p>
+        </section>
+
+        <fieldset class="field">
+          <legend><span class="idx">03</span> 整套预算 <em>单选 · 必选</em></legend>
+          <div class="chips chips--wide" data-group="budget" data-mode="single" aria-label="整套预算">
+            <button type="button" class="chip" data-value="150-300" aria-pressed="false"><b>¥150–300</b><small>极致性价比</small></button>
+            <button type="button" class="chip" data-value="300-600" aria-pressed="false"><b>¥300–600</b><small>平价实用</small></button>
+            <button type="button" class="chip" data-value="600-1000" aria-pressed="false"><b>¥600–1000</b><small>品质进阶</small></button>
+            <button type="button" class="chip" data-value="1000-2000" aria-pressed="false"><b>¥1000–2000</b><small>轻熟质感</small></button>
+          </div>
+          <p class="field-note">按「上装 + 下装 + 鞋 + 配饰」整套合计拆分，任何单品都不会超出该档上限。</p>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">04</span> 季节 <em>单选 · 必选</em></legend>
+          <div class="chips" data-group="season" data-mode="single" aria-label="季节">
+            <button type="button" class="chip" data-value="春" aria-pressed="false">春</button>
+            <button type="button" class="chip" data-value="夏" aria-pressed="false">夏</button>
+            <button type="button" class="chip" data-value="秋" aria-pressed="false">秋</button>
+            <button type="button" class="chip" data-value="冬" aria-pressed="false">冬</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">05</span> 使用场景 <em>可多选</em></legend>
+          <div class="chips" data-group="scene" data-mode="multi" aria-label="使用场景">
+            <button type="button" class="chip" data-value="日常上课" aria-pressed="false">日常上课</button>
+            <button type="button" class="chip" data-value="通勤上班" aria-pressed="false">通勤上班</button>
+            <button type="button" class="chip" data-value="约会聚会" aria-pressed="false">约会聚会</button>
+            <button type="button" class="chip" data-value="面试正式" aria-pressed="false">面试正式</button>
+            <button type="button" class="chip" data-value="运动休闲" aria-pressed="false">运动休闲</button>
+            <button type="button" class="chip" data-value="周末出游" aria-pressed="false">周末出游</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">06</span> 偏好风格 <em>可多选，取前两个生成</em></legend>
+          <div class="chips" data-group="style" data-mode="multi" aria-label="偏好风格">
+            <button type="button" class="chip" data-value="干净日系" aria-pressed="false">干净日系</button>
+            <button type="button" class="chip" data-value="美式休闲" aria-pressed="false">美式休闲</button>
+            <button type="button" class="chip" data-value="轻熟简约" aria-pressed="false">轻熟简约</button>
+            <button type="button" class="chip" data-value="简约运动" aria-pressed="false">简约运动</button>
+            <button type="button" class="chip" data-value="轻量工装" aria-pressed="false">轻量工装</button>
+            <button type="button" class="chip" data-value="韩系简约" aria-pressed="false">韩系简约</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">07</span> 避雷 · 不穿的单品 <em>可多选</em></legend>
+          <div class="chips" data-group="avoid" data-mode="multi" aria-label="避雷单品">
+            <button type="button" class="chip" data-value="紧身裤" aria-pressed="false">紧身裤</button>
+            <button type="button" class="chip" data-value="短裤" aria-pressed="false">短裤</button>
+            <button type="button" class="chip" data-value="高领" aria-pressed="false">高领</button>
+            <button type="button" class="chip" data-value="白裤" aria-pressed="false">白裤</button>
+            <button type="button" class="chip" data-value="西装" aria-pressed="false">西装</button>
+            <button type="button" class="chip" data-value="卫衣" aria-pressed="false">卫衣</button>
+            <button type="button" class="chip" data-value="皮鞋" aria-pressed="false">皮鞋</button>
+            <button type="button" class="chip" data-value="破洞" aria-pressed="false">破洞</button>
+            <button type="button" class="chip" data-value="亮色" aria-pressed="false">亮色</button>
+            <button type="button" class="chip" data-value="帽子" aria-pressed="false">帽子</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend><span class="idx">08</span> 补充备注 <em>选填</em></legend>
+          <textarea id="note" rows="2" placeholder="例如：公司不能穿短裤 / 不喜欢系皮带 / 肤色偏黄"></textarea>
+        </fieldset>
+
+      </form>
+
+      <div class="actions">
+        <button type="button" id="btnGenerate" class="btn btn--primary">生成搭配方案 <span aria-hidden="true">→</span></button>
+        <div class="actions__sub">
+          <button type="button" id="btnDemo" class="btn btn--ghost">填入示例</button>
+          <button type="button" id="btnReset" class="btn btn--ghost">清空</button>
+        </div>
+      </div>
+
+      <details class="advanced">
+        <summary>高级设置 · 接入大模型（可选）</summary>
+        <div class="advanced__body">
+          <p>默认使用内置规则引擎，离线可用、结果稳定。若你自备兼容 OpenAI 格式的接口，可让大模型按同一套指令生成。</p>
+          <label>API Base<input id="aiBase" type="text" placeholder="https://api.openai.com/v1" autocomplete="off"></label>
+          <label>API Key<input id="aiKey" type="password" placeholder="sk-..." autocomplete="off"></label>
+          <label>模型<input id="aiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off"></label>
+          <div class="advanced__btns">
+            <button type="button" id="btnAI" class="btn btn--outline">用大模型生成</button>
+            <button type="button" id="btnCopyPrompt" class="btn btn--ghost">复制搭配师指令</button>
+          </div>
+          <p class="advanced__warn">Key 只存在当前页面，不会上传或写入文件；接口调用由你的浏览器直连。大模型结果会自动做规则校验，不合规会提示。</p>
+        </div>
+      </details>
+    </aside>
+
+    <!-- ============ B 栏：结果 ============ -->
+    <section class="col col-result reveal">
+      <div class="col-head col-head--result">
+        <span class="num">B</span>
+        <h2>搭配方案</h2>
+        <div class="tabs" role="tablist" aria-label="结果视图">
+          <button type="button" class="tab is-active" id="tabCards" role="tab" aria-selected="true">卡片视图</button>
+          <button type="button" class="tab" id="tabJson" role="tab" aria-selected="false">JSON 原文</button>
+        </div>
+      </div>
+
+      <div class="result-tools" id="resultTools" hidden>
+        <button type="button" id="btnCopyList" class="tool">复制购物清单</button>
+        <button type="button" id="btnCopyJson" class="tool">复制 JSON</button>
+        <button type="button" id="btnDownload" class="tool">下载 .json</button>
+        <button type="button" id="btnRegenerate" class="tool">换一组</button>
+      </div>
+
+      <div id="emptyState" class="empty">
+        <div class="empty__big" aria-hidden="true">01</div>
+        <p class="empty__title">还没生成方案</p>
+        <p class="empty__text">在左侧选好 <b>预算</b> 与 <b>季节</b>，点「生成搭配方案」。<br>选了体型就会同步出现相符的模特，方案里每件单品都带实物参考图。</p>
+        <div class="empty__rule" aria-hidden="true"></div>
+        <p class="empty__stamp">EDITOR'S NOTE &nbsp;·&nbsp; 先修饰短板，再谈风格</p>
+      </div>
+
+      <div id="resultBox" hidden>
+        <div class="brief">
+          <p class="brief__label">EDITOR'S SUMMARY / 核心思路</p>
+          <p class="brief__summary" id="summaryText"></p>
+          <div class="brief__meta">
+            <span>整体风格</span>
+            <strong id="totalStyle"></strong>
+          </div>
+          <div class="brief__models" id="briefModels"></div>
+        </div>
+
+        <div class="audit" id="auditBar" role="status"></div>
+
+        <div id="viewCards" class="sets"></div>
+
+        <div id="viewJson" class="json-view" hidden>
+          <div class="json-view__head"><span>output.json</span><span>严格结构化输出 · 无多余字段</span></div>
+          <pre id="jsonBlock"></pre>
+        </div>
+
+        <div class="footnotes">
+          <div class="footnote">
+            <p class="footnote__label"><span class="idx">09</span> 购买渠道建议</p>
+            <p class="footnote__body" id="buyText"></p>
+          </div>
+          <div class="footnote footnote--warn">
+            <p class="footnote__label"><span class="idx">10</span> 一定要避开的 3 条雷区</p>
+            <ol class="taboo" id="tabooList"></ol>
+          </div>
+        </div>
+      </div>
+
+      <p class="editor-note" aria-hidden="true">先修饰短板，再谈风格</p>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <span>型录 FIT NOTE</span>
+    <span>规则：男女通用 · 身材优先 · 预算刚性 · 主色 ≤ 3 · 最多 2 套 · 国内常见基础款</span>
+    <span>本地生成 · 无需登录</span>
+  </footer>
+
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
