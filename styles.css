@@ -384,3 +384,109 @@ h1 { font-family: var(--font-display); font-size: clamp(64px, 11vw, 132px); font
   .item__thumb { width: 72px; height: 72px; }
   .model-fig { max-width: 160px; }
 }
+
+/* ============================================================
+   NO.003 开场入场动画（页面 load 完成后由上面的内联脚本加 .intro-ready 触发）
+   原则：只追加动效；不改布局 / 文字 / 配色 / 表单功能。
+        装饰层 aria-hidden + pointer-events:none，绝不遮挡表单交互。
+        入场序列 0 → 1.4s（≤ 1.8s）；动画结束表单立刻可用，不设遮罩、不改 disabled。
+        弱设备 / 减少动效自动关闭；到位后的呼吸为极弱环境动效，移动端关闭。
+   ============================================================ */
+
+/* 装饰层：固定背景层，不占布局、不吃指针事件，沿用现有低饱和墨灰 */
+.intro-deco {
+  position: fixed; inset: 0; z-index: 1;
+  pointer-events: none; overflow: hidden;
+  opacity: .22;
+}
+.intro-deco .deco { position: absolute; opacity: 0; will-change: transform, opacity; }
+.intro-deco .deco__svg {
+  display: block; width: 100%; height: 100%;
+  fill: none; stroke: var(--color-muted); stroke-width: 1.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+/* 全部收在 .page 内边距之外的窄边留白里，不压 LOGO、不压表单文字 */
+.deco--l1 { left: .5%;  top: 14%; width: 42px; height: 64px; }
+.deco--l2 { left: .5%;  top: 40%; width: 46px; height: 42px; }
+.deco--r1 { right: .5%; top: 12%; width: 42px; height: 56px; }
+.deco--r2 { right: .5%; top: 38%; width: 40px; height: 60px; }
+
+/* load 完成前：整页先收起，避免动画未播就先闪出内容 */
+html.intro-armed .page { opacity: 0; }
+
+/* 接管原有的 .reveal 自动入场，交给开场序列统一编排（无 JS 时保留原降级） */
+html.js .reveal { animation: none; }
+
+/* ---- 入场序列：全部挂在 .intro-ready 下，纯 CSS keyframes ---- */
+
+/* ① 整个页面容器 0 → 1，0.6s，ease-out */
+html.intro-ready .page { animation: introPageFade .6s ease-out both; }
+
+/* ② LOGO 文字：延迟 .2s，从上方 12px 下移浮现 */
+html.intro-ready .masthead .eyebrow,
+html.intro-ready .masthead h1 { animation: introLogoDrop .5s ease-out .2s both; }
+
+/* ③ 装饰图标：左批 / 右批错开滑入 */
+html.intro-ready .intro-deco .deco--l1 { animation: introSlideL .5s ease-out .3s  both; }
+html.intro-ready .intro-deco .deco--l2 { animation: introSlideL .5s ease-out .4s  both; }
+html.intro-ready .intro-deco .deco--r1 { animation: introSlideR .5s ease-out .45s both; }
+html.intro-ready .intro-deco .deco--r2 { animation: introSlideR .5s ease-out .55s both; }
+/* 到位后：内层 SVG 做极弱缓慢呼吸浮动（4.2s 循环，仅 3px） */
+html.intro-ready .intro-deco .deco__svg { animation: introBreathe 4.2s ease-in-out 1.1s infinite; }
+
+/* ④ 身材表单卡片：延迟 .8s，下方上浮 + .96→1 缩放 + 淡入 */
+html.intro-ready .col-form {
+  animation: introFormRise .55s ease-out .8s both;
+  transform-origin: 50% 20%;
+  will-change: transform, opacity;
+}
+
+/* ⑤ 小尺子：伴随表单入场，一次简短划过后隐去（纯开场点缀） */
+html.intro-ready .col-form::after {
+  content: ""; position: absolute; top: 2px; right: 2px;
+  width: 84px; height: 16px; pointer-events: none; opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%2020'%3E%3Crect%20x='1'%20y='4'%20width='118'%20height='12'%20rx='1'%20fill='none'%20stroke='%236d685d'%20stroke-width='1'/%3E%3Cpath%20d='M12%204v7%20M24%204v4%20M36%204v6%20M48%204v4%20M60%204v8%20M72%204v4%20M84%204v6%20M96%204v4%20M108%204v6'%20stroke='%236d685d'%20stroke-width='1'/%3E%3C/svg%3E") no-repeat center / contain;
+  animation: introRulerSweep .55s ease-out .85s both;
+}
+
+@keyframes introPageFade   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes introLogoDrop   { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes introSlideL     { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes introSlideR     { from { opacity: 0; transform: translateX(26px);  } to { opacity: 1; transform: translateX(0); } }
+@keyframes introBreathe    { 0%, 100% { transform: translateY(0);    opacity: .92; }
+                             50%      { transform: translateY(-3px);  opacity: 1; } }
+@keyframes introFormRise   { from { opacity: 0; transform: translateY(16px) scale(.96); }
+                             to   { opacity: 1; transform: translateY(0) scale(1); } }
+/* 划过用 clip-path 揭开实现，元素本身不位移，避免绝对定位伪元素撑出横向滚动 */
+@keyframes introRulerSweep { 0%   { opacity: 0;   clip-path: inset(0 100% 0 0); }
+                             40%  { opacity: .6; }
+                             100% { opacity: 0;   clip-path: inset(0 0 0 0); } }
+
+/* ---- 降级：弱设备 / 减少动效，直接静态显示，不隐藏任何内容 ---- */
+html.no-motion .intro-deco { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.intro-armed .page { opacity: 1; }
+  html.intro-ready .page,
+  html.intro-ready .masthead .eyebrow,
+  html.intro-ready .masthead h1,
+  html.intro-ready .col-form,
+  html.intro-ready .intro-deco .deco,
+  html.intro-ready .intro-deco .deco__svg,
+  html.intro-ready .col-form::after { animation: none !important; }
+  html.intro-ready .page,
+  html.intro-ready .masthead .eyebrow,
+  html.intro-ready .masthead h1,
+  html.intro-ready .col-form { opacity: 1 !important; transform: none !important; }
+  html.intro-ready .intro-deco { display: none; }
+}
+
+/* ---- 移动端：装饰移到下方角落、缩到很小、关闭持续呼吸，避免压住大标题与表单 ---- */
+@media (max-width: 720px) {
+  .intro-deco { opacity: .14; }
+  .deco--l2, .deco--r2 { display: none; }
+  .deco--l1 { left: 2%;  top: auto; bottom: 5%; width: 26px; height: 38px; }
+  .deco--r1 { right: 2%; top: auto; bottom: 8%; width: 26px; height: 34px; }
+  html.intro-ready .intro-deco .deco__svg { animation: none !important; opacity: 1; transform: none; }
+  html.intro-ready .col-form::after { right: 0; width: 60px; }
+  html.intro-ready .col-form { transform-origin: 50% 10%; }
+}

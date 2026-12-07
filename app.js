@@ -454,6 +454,7 @@
   $$('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.classList.contains('is-on'))));
   updateModelPreview();
 
-  /* 入场序列由 styles.css 的纯 CSS animation 负责，
-     不依赖脚本加类，避免脚本异常时整栏不可见。 */
+  /* 开场入场序列：由 <head> 内联脚本在 load 后加 .intro-ready 触发，
+     具体动画全部在 styles.css 的 NO.003 段落，用纯 CSS keyframes 实现；
+     脚本异常 / 弱设备 / 减少动效时自动降级为静态全显，整栏不会不可见。 */
 })();

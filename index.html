@@ -9,10 +9,49 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>
+/* 开场入场开关：仅在允许动效时，于页面 load 完成后放行 CSS 入场序列。
+   弱设备 / 减少动效偏好直接跳过，页面静态全显，绝不隐藏内容；
+   并设兜底定时器，极端情况下也不会把页面留在透明态。 */
+(function () {
+  var h = document.documentElement;
+  try {
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var n = window.navigator || {};
+    var weak = (n.hardwareConcurrency && n.hardwareConcurrency <= 2) ||
+               (n.deviceMemory && n.deviceMemory <= 2);
+    h.classList.add('js');
+    if (reduce || weak) { h.classList.add('no-motion'); return; }
+
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      h.classList.add('intro-ready');
+      h.classList.remove('intro-armed');
+    }
+    h.classList.add('intro-armed');
+    if (document.readyState === 'complete') { start(); return; }
+    window.addEventListener('load', start, { once: true });
+    setTimeout(start, 1500);
+  } catch (e) {
+    h.classList.remove('intro-armed');
+    h.classList.add('no-motion');
+  }
+})();
+</script>
 </head>
 <body class="grain">
 
 <div class="atmosphere" aria-hidden="true"></div>
+
+<!-- 开场装饰：线条纸片模特 / 服饰 SVG 图标，纯装饰、不占布局、不接收指针 -->
+<div class="intro-deco" aria-hidden="true">
+  <span class="deco deco--l1"><svg class="deco__svg" viewBox="0 0 64 96"><circle cx="32" cy="13" r="8"/><path d="M24 22 L40 22 L46 34 L42 40 L48 72 L16 72 L22 40 L18 34 Z"/><path d="M22 72 L20 90 M42 72 L44 90"/></svg></span>
+  <span class="deco deco--l2"><svg class="deco__svg" viewBox="0 0 72 64"><path d="M24 8 L14 12 L6 22 L14 28 L18 22 L18 58 L54 58 L54 22 L58 28 L66 22 L58 12 L48 8 C44 14 28 14 24 8 Z"/></svg></span>
+  <span class="deco deco--r1"><svg class="deco__svg" viewBox="0 0 64 80"><path d="M22 8 L32 16 L42 8 L56 16 L52 40 L48 38 L48 76 L16 76 L16 38 L12 40 L8 16 Z"/><path d="M32 16 L32 76 M22 8 L16 38 M42 8 L48 38"/></svg></span>
+  <span class="deco deco--r2"><svg class="deco__svg" viewBox="0 0 60 88"><path d="M14 6 L46 6 L44 82 L32 82 L30 40 L28 82 L16 82 Z"/><path d="M14 14 L46 14"/></svg></span>
+</div>
 
 <div class="page">
 
