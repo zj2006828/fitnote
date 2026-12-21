@@ -48,9 +48,7 @@
 <!-- 开场装饰：线条纸片模特 / 服饰 SVG 图标，纯装饰、不占布局、不接收指针 -->
 <div class="intro-deco" aria-hidden="true">
   <span class="deco deco--l1"><svg class="deco__svg" viewBox="0 0 64 96"><circle cx="32" cy="13" r="8"/><path d="M24 22 L40 22 L46 34 L42 40 L48 72 L16 72 L22 40 L18 34 Z"/><path d="M22 72 L20 90 M42 72 L44 90"/></svg></span>
-  <span class="deco deco--l2"><svg class="deco__svg" viewBox="0 0 72 64"><path d="M24 8 L14 12 L6 22 L14 28 L18 22 L18 58 L54 58 L54 22 L58 28 L66 22 L58 12 L48 8 C44 14 28 14 24 8 Z"/></svg></span>
   <span class="deco deco--r1"><svg class="deco__svg" viewBox="0 0 64 80"><path d="M22 8 L32 16 L42 8 L56 16 L52 40 L48 38 L48 76 L16 76 L16 38 L12 40 L8 16 Z"/><path d="M32 16 L32 76 M22 8 L16 38 M42 8 L48 38"/></svg></span>
-  <span class="deco deco--r2"><svg class="deco__svg" viewBox="0 0 60 88"><path d="M14 6 L46 6 L44 82 L32 82 L30 40 L28 82 L16 82 Z"/><path d="M14 14 L46 14"/></svg></span>
 </div>
 
 <div class="page">
@@ -59,6 +57,13 @@
     <div class="masthead__main">
       <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭手册 &nbsp;·&nbsp; NO.002</p>
       <h1>型录<span class="h1__dot">.</span></h1>
+      <div class="hero-hook">
+        <span class="hero-hook__kicker">THE PRICE HOOK / 省钱是最大钩子</span>
+        <p class="hero-hook__num">¥150–300 <em>一套搞定</em></p>
+        <p class="hero-hook__sub">4 件单品 · 每件带实物参考图与价格 · 主色 ≤ 3 · 绝不超预算</p>
+        <button type="button" id="btnTry" class="btn btn--try">立即体验 <span aria-hidden="true">→</span></button>
+        <span class="hero-hook__note">已备好一套示例方案 · 先看结果，再慢慢改自己的数据</span>
+      </div>
       <p class="lede">填一次身材与预算，给你两套能直接照着买的搭配。<br>男女都能用 —— 单品都是国内常见基础款，不追潮牌、不超预算、不浮夸。</p>
     </div>
     <div class="masthead__side">
@@ -81,125 +86,153 @@
 
       <form id="form" novalidate>
 
-        <fieldset class="field">
-          <legend><span class="idx">01</span> 性别与基础数据 <em>选填</em></legend>
-          <div class="chips chips--gender" data-group="gender" data-mode="single" aria-label="性别">
-            <button type="button" class="chip" data-value="男" aria-pressed="false">男生</button>
-            <button type="button" class="chip" data-value="女" aria-pressed="false">女生</button>
-            <button type="button" class="chip is-on" data-value="不限" aria-pressed="true">不限 / 中性</button>
+        <!-- 步骤 ① 预算 -->
+        <section class="step">
+          <div class="step__head">
+            <span class="step__no">①</span>
+            <div class="step__title"><strong>先定预算</strong><span>决定整套价格上限</span></div>
+            <span class="step__done">必选</span>
           </div>
-          <div class="grid-3" style="margin-top:12px">
-            <label class="input-wrap">身高 <span>cm</span>
-              <input id="height" type="number" inputmode="numeric" min="120" max="220" placeholder="175">
-            </label>
-            <label class="input-wrap">体重 <span>kg</span>
-              <input id="weight" type="number" inputmode="numeric" min="30" max="180" placeholder="65">
-            </label>
-            <label class="input-wrap">年龄 <span>岁</span>
-              <input id="age" type="number" inputmode="numeric" min="12" max="70" placeholder="22">
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset class="field">
-          <legend><span class="idx">02</span> 体型特点 <em>可多选 · 实时匹配模特</em></legend>
-          <div class="chips" data-group="body" data-mode="multi" aria-label="体型特点">
-            <button type="button" class="chip" data-value="腿短" aria-pressed="false">腿短</button>
-            <button type="button" class="chip" data-value="梨形" aria-pressed="false">梨形</button>
-            <button type="button" class="chip" data-value="苹果形" aria-pressed="false">苹果形</button>
-            <button type="button" class="chip" data-value="头大" aria-pressed="false">头大</button>
-            <button type="button" class="chip" data-value="溜肩" aria-pressed="false">溜肩</button>
-            <button type="button" class="chip" data-value="偏胖" aria-pressed="false">偏胖</button>
-            <button type="button" class="chip" data-value="偏瘦" aria-pressed="false">偏瘦</button>
-            <button type="button" class="chip" data-value="无明显短板" aria-pressed="false">无明显短板</button>
-          </div>
-        </fieldset>
-
-        <!-- 体型 → 模特实时预览 -->
-        <section class="model-preview" id="modelPreview" aria-live="polite">
-          <div class="model-preview__head">
-            <span class="idx">MODEL</span>
-            <strong>与你体型相符的模特</strong>
-            <span class="model-preview__tag" id="modelTag">未选体型</span>
-          </div>
-          <div class="model-preview__figures" id="modelFigures"></div>
-          <p class="model-preview__hint" id="modelHint">选好上面的体型特点，这里会立刻出现对应身形的参考模特。</p>
-          <p class="model-preview__note">示意图仅用于比例参考，非本人照片；搭配规则按你选的体型同步生效。</p>
+          <fieldset class="field">
+            <legend><span class="idx">01</span> 整套预算 <em>单选 · 必选</em></legend>
+            <div class="chips chips--wide" data-group="budget" data-mode="single" aria-label="整套预算">
+              <button type="button" class="chip" data-value="150-300" aria-pressed="false"><b>¥150–300</b><small>极致性价比</small></button>
+              <button type="button" class="chip" data-value="300-600" aria-pressed="false"><b>¥300–600</b><small>平价实用</small></button>
+              <button type="button" class="chip" data-value="600-1000" aria-pressed="false"><b>¥600–1000</b><small>品质进阶</small></button>
+              <button type="button" class="chip" data-value="1000-2000" aria-pressed="false"><b>¥1000–2000</b><small>轻熟质感</small></button>
+            </div>
+            <p class="field-note">按「上装 + 下装 + 鞋 + 配饰」整套合计拆分，任何单品都不会超出该档上限。</p>
+          </fieldset>
         </section>
 
-        <fieldset class="field">
-          <legend><span class="idx">03</span> 整套预算 <em>单选 · 必选</em></legend>
-          <div class="chips chips--wide" data-group="budget" data-mode="single" aria-label="整套预算">
-            <button type="button" class="chip" data-value="150-300" aria-pressed="false"><b>¥150–300</b><small>极致性价比</small></button>
-            <button type="button" class="chip" data-value="300-600" aria-pressed="false"><b>¥300–600</b><small>平价实用</small></button>
-            <button type="button" class="chip" data-value="600-1000" aria-pressed="false"><b>¥600–1000</b><small>品质进阶</small></button>
-            <button type="button" class="chip" data-value="1000-2000" aria-pressed="false"><b>¥1000–2000</b><small>轻熟质感</small></button>
+        <!-- 步骤 ② 季节 / 场景 -->
+        <section class="step">
+          <div class="step__head">
+            <span class="step__no">②</span>
+            <div class="step__title"><strong>季节 / 场景</strong><span>面料与场合跟着走</span></div>
+            <span class="step__done">必选</span>
           </div>
-          <p class="field-note">按「上装 + 下装 + 鞋 + 配饰」整套合计拆分，任何单品都不会超出该档上限。</p>
-        </fieldset>
+          <fieldset class="field">
+            <legend><span class="idx">02</span> 季节 <em>单选 · 必选</em></legend>
+            <div class="chips" data-group="season" data-mode="single" aria-label="季节">
+              <button type="button" class="chip" data-value="春" aria-pressed="false">春</button>
+              <button type="button" class="chip" data-value="夏" aria-pressed="false">夏</button>
+              <button type="button" class="chip" data-value="秋" aria-pressed="false">秋</button>
+              <button type="button" class="chip" data-value="冬" aria-pressed="false">冬</button>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend><span class="idx">03</span> 使用场景 <em>可多选</em></legend>
+            <div class="chips" data-group="scene" data-mode="multi" aria-label="使用场景">
+              <button type="button" class="chip" data-value="日常上课" aria-pressed="false">日常上课</button>
+              <button type="button" class="chip" data-value="通勤上班" aria-pressed="false">通勤上班</button>
+              <button type="button" class="chip" data-value="约会聚会" aria-pressed="false">约会聚会</button>
+              <button type="button" class="chip" data-value="面试正式" aria-pressed="false">面试正式</button>
+              <button type="button" class="chip" data-value="运动休闲" aria-pressed="false">运动休闲</button>
+              <button type="button" class="chip" data-value="周末出游" aria-pressed="false">周末出游</button>
+            </div>
+          </fieldset>
+        </section>
 
-        <fieldset class="field">
-          <legend><span class="idx">04</span> 季节 <em>单选 · 必选</em></legend>
-          <div class="chips" data-group="season" data-mode="single" aria-label="季节">
-            <button type="button" class="chip" data-value="春" aria-pressed="false">春</button>
-            <button type="button" class="chip" data-value="夏" aria-pressed="false">夏</button>
-            <button type="button" class="chip" data-value="秋" aria-pressed="false">秋</button>
-            <button type="button" class="chip" data-value="冬" aria-pressed="false">冬</button>
+        <!-- 步骤 ③ 体型 / 避雷 -->
+        <section class="step">
+          <div class="step__head">
+            <span class="step__no">③</span>
+            <div class="step__title"><strong>体型 / 避雷</strong><span>修饰短板 · 实时匹配模特</span></div>
+            <span class="step__done">选填</span>
           </div>
-        </fieldset>
+          <fieldset class="field">
+            <legend><span class="idx">04</span> 体型特点 <em>可多选 · 实时匹配模特</em></legend>
+            <div class="chips" data-group="body" data-mode="multi" aria-label="体型特点">
+              <button type="button" class="chip" data-value="腿短" aria-pressed="false">腿短</button>
+              <button type="button" class="chip" data-value="梨形" aria-pressed="false">梨形</button>
+              <button type="button" class="chip" data-value="苹果形" aria-pressed="false">苹果形</button>
+              <button type="button" class="chip" data-value="头大" aria-pressed="false">头大</button>
+              <button type="button" class="chip" data-value="溜肩" aria-pressed="false">溜肩</button>
+              <button type="button" class="chip" data-value="偏胖" aria-pressed="false">偏胖</button>
+              <button type="button" class="chip" data-value="偏瘦" aria-pressed="false">偏瘦</button>
+              <button type="button" class="chip" data-value="无明显短板" aria-pressed="false">无明显短板</button>
+            </div>
+          </fieldset>
 
-        <fieldset class="field">
-          <legend><span class="idx">05</span> 使用场景 <em>可多选</em></legend>
-          <div class="chips" data-group="scene" data-mode="multi" aria-label="使用场景">
-            <button type="button" class="chip" data-value="日常上课" aria-pressed="false">日常上课</button>
-            <button type="button" class="chip" data-value="通勤上班" aria-pressed="false">通勤上班</button>
-            <button type="button" class="chip" data-value="约会聚会" aria-pressed="false">约会聚会</button>
-            <button type="button" class="chip" data-value="面试正式" aria-pressed="false">面试正式</button>
-            <button type="button" class="chip" data-value="运动休闲" aria-pressed="false">运动休闲</button>
-            <button type="button" class="chip" data-value="周末出游" aria-pressed="false">周末出游</button>
+          <!-- 体型 → 模特实时预览 -->
+          <section class="model-preview" id="modelPreview" aria-live="polite">
+            <div class="model-preview__head">
+              <span class="idx">MODEL</span>
+              <strong>与你体型相符的模特</strong>
+              <span class="model-preview__tag" id="modelTag">未选体型</span>
+            </div>
+            <div class="model-preview__figures" id="modelFigures"></div>
+            <p class="model-preview__hint" id="modelHint">选好上面的体型特点，这里会立刻出现对应身形的参考模特。</p>
+            <p class="model-preview__note">示意图仅用于比例参考，非本人照片；搭配规则按你选的体型同步生效。</p>
+          </section>
+
+          <fieldset class="field">
+            <legend><span class="idx">05</span> 避雷 · 不穿的单品 <em>可多选</em></legend>
+            <div class="chips" data-group="avoid" data-mode="multi" aria-label="避雷单品">
+              <button type="button" class="chip" data-value="紧身裤" aria-pressed="false">紧身裤</button>
+              <button type="button" class="chip" data-value="短裤" aria-pressed="false">短裤</button>
+              <button type="button" class="chip" data-value="高领" aria-pressed="false">高领</button>
+              <button type="button" class="chip" data-value="白裤" aria-pressed="false">白裤</button>
+              <button type="button" class="chip" data-value="西装" aria-pressed="false">西装</button>
+              <button type="button" class="chip" data-value="卫衣" aria-pressed="false">卫衣</button>
+              <button type="button" class="chip" data-value="皮鞋" aria-pressed="false">皮鞋</button>
+              <button type="button" class="chip" data-value="破洞" aria-pressed="false">破洞</button>
+              <button type="button" class="chip" data-value="亮色" aria-pressed="false">亮色</button>
+              <button type="button" class="chip" data-value="帽子" aria-pressed="false">帽子</button>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- 选填项折叠：不占首屏，随时可展开 -->
+        <details class="optional">
+          <summary>更多信息（选填）· 性别 / 身高体重年龄 / 风格 / 备注 <span>展开</span></summary>
+          <div class="optional__body">
+            <fieldset class="field">
+              <legend><span class="idx">06</span> 性别与基础数据 <em>选填</em></legend>
+              <div class="chips chips--gender" data-group="gender" data-mode="single" aria-label="性别">
+                <button type="button" class="chip" data-value="男" aria-pressed="false">男生</button>
+                <button type="button" class="chip" data-value="女" aria-pressed="false">女生</button>
+                <button type="button" class="chip is-on" data-value="不限" aria-pressed="true">不限 / 中性</button>
+              </div>
+              <div class="grid-3" style="margin-top:12px">
+                <label class="input-wrap">身高 <span>cm</span>
+                  <input id="height" type="number" inputmode="numeric" min="120" max="220" placeholder="175">
+                </label>
+                <label class="input-wrap">体重 <span>kg</span>
+                  <input id="weight" type="number" inputmode="numeric" min="30" max="180" placeholder="65">
+                </label>
+                <label class="input-wrap">年龄 <span>岁</span>
+                  <input id="age" type="number" inputmode="numeric" min="12" max="70" placeholder="22">
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend><span class="idx">07</span> 偏好风格 <em>可多选，取前两个生成</em></legend>
+              <div class="chips" data-group="style" data-mode="multi" aria-label="偏好风格">
+                <button type="button" class="chip" data-value="干净日系" aria-pressed="false">干净日系</button>
+                <button type="button" class="chip" data-value="美式休闲" aria-pressed="false">美式休闲</button>
+                <button type="button" class="chip" data-value="轻熟简约" aria-pressed="false">轻熟简约</button>
+                <button type="button" class="chip" data-value="简约运动" aria-pressed="false">简约运动</button>
+                <button type="button" class="chip" data-value="轻量工装" aria-pressed="false">轻量工装</button>
+                <button type="button" class="chip" data-value="韩系简约" aria-pressed="false">韩系简约</button>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend><span class="idx">08</span> 补充备注 <em>选填</em></legend>
+              <textarea id="note" rows="2" placeholder="例如：公司不能穿短裤 / 不喜欢系皮带 / 肤色偏黄"></textarea>
+            </fieldset>
           </div>
-        </fieldset>
-
-        <fieldset class="field">
-          <legend><span class="idx">06</span> 偏好风格 <em>可多选，取前两个生成</em></legend>
-          <div class="chips" data-group="style" data-mode="multi" aria-label="偏好风格">
-            <button type="button" class="chip" data-value="干净日系" aria-pressed="false">干净日系</button>
-            <button type="button" class="chip" data-value="美式休闲" aria-pressed="false">美式休闲</button>
-            <button type="button" class="chip" data-value="轻熟简约" aria-pressed="false">轻熟简约</button>
-            <button type="button" class="chip" data-value="简约运动" aria-pressed="false">简约运动</button>
-            <button type="button" class="chip" data-value="轻量工装" aria-pressed="false">轻量工装</button>
-            <button type="button" class="chip" data-value="韩系简约" aria-pressed="false">韩系简约</button>
-          </div>
-        </fieldset>
-
-        <fieldset class="field">
-          <legend><span class="idx">07</span> 避雷 · 不穿的单品 <em>可多选</em></legend>
-          <div class="chips" data-group="avoid" data-mode="multi" aria-label="避雷单品">
-            <button type="button" class="chip" data-value="紧身裤" aria-pressed="false">紧身裤</button>
-            <button type="button" class="chip" data-value="短裤" aria-pressed="false">短裤</button>
-            <button type="button" class="chip" data-value="高领" aria-pressed="false">高领</button>
-            <button type="button" class="chip" data-value="白裤" aria-pressed="false">白裤</button>
-            <button type="button" class="chip" data-value="西装" aria-pressed="false">西装</button>
-            <button type="button" class="chip" data-value="卫衣" aria-pressed="false">卫衣</button>
-            <button type="button" class="chip" data-value="皮鞋" aria-pressed="false">皮鞋</button>
-            <button type="button" class="chip" data-value="破洞" aria-pressed="false">破洞</button>
-            <button type="button" class="chip" data-value="亮色" aria-pressed="false">亮色</button>
-            <button type="button" class="chip" data-value="帽子" aria-pressed="false">帽子</button>
-          </div>
-        </fieldset>
-
-        <fieldset class="field">
-          <legend><span class="idx">08</span> 补充备注 <em>选填</em></legend>
-          <textarea id="note" rows="2" placeholder="例如：公司不能穿短裤 / 不喜欢系皮带 / 肤色偏黄"></textarea>
-        </fieldset>
+        </details>
 
       </form>
 
       <div class="actions">
+        <p class="actions__lead">已按示例预选 3 步 · 直接点下面就能出你自己的方案</p>
         <button type="button" id="btnGenerate" class="btn btn--primary">生成搭配方案 <span aria-hidden="true">→</span></button>
         <div class="actions__sub">
           <button type="button" id="btnDemo" class="btn btn--ghost">填入示例</button>
-          <button type="button" id="btnReset" class="btn btn--ghost">清空</button>
+          <button type="button" id="btnReset" class="btn btn--ghost">恢复示例</button>
         </div>
       </div>
 
@@ -231,21 +264,30 @@
       </div>
 
       <div class="result-tools" id="resultTools" hidden>
-        <button type="button" id="btnCopyList" class="tool">复制购物清单</button>
+        <button type="button" id="btnCopyList" class="tool tool--key">复制购物清单</button>
+        <button type="button" id="btnShare" class="tool tool--key">分享</button>
         <button type="button" id="btnCopyJson" class="tool">复制 JSON</button>
         <button type="button" id="btnDownload" class="tool">下载 .json</button>
         <button type="button" id="btnRegenerate" class="tool">换一组</button>
       </div>
 
-      <div id="emptyState" class="empty">
+      <div class="demo-badge" id="demoBadge" hidden>
+        <b>示例方案</b><span>已按示例数据排好一套成品 · 点「立即体验」或「生成搭配方案」换成你的数据</span>
+      </div>
+
+      <div id="emptyState" class="empty" hidden>
         <div class="empty__big" aria-hidden="true">01</div>
-        <p class="empty__title">还没生成方案</p>
+        <p class="empty__title">示例方案正在排版</p>
         <p class="empty__text">在左侧选好 <b>预算</b> 与 <b>季节</b>，点「生成搭配方案」。<br>选了体型就会同步出现相符的模特，方案里每件单品都带实物参考图。</p>
         <div class="empty__rule" aria-hidden="true"></div>
         <p class="empty__stamp">EDITOR'S NOTE &nbsp;·&nbsp; 先修饰短板，再谈风格</p>
       </div>
 
       <div id="resultBox" hidden>
+        <div class="audit" id="auditBar" role="status"></div>
+
+        <div id="viewCards" class="sets"></div>
+
         <div class="brief">
           <p class="brief__label">EDITOR'S SUMMARY / 核心思路</p>
           <p class="brief__summary" id="summaryText"></p>
@@ -255,10 +297,6 @@
           </div>
           <div class="brief__models" id="briefModels"></div>
         </div>
-
-        <div class="audit" id="auditBar" role="status"></div>
-
-        <div id="viewCards" class="sets"></div>
 
         <div id="viewJson" class="json-view" hidden>
           <div class="json-view__head"><span>output.json</span><span>严格结构化输出 · 无多余字段</span></div>

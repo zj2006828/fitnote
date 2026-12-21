@@ -140,7 +140,7 @@
     const key = W.itemImageKey(s, name);
     const src = W.ITEM_IMAGES[key] || W.ITEM_IMAGES.tee;
     return '<div class="item__thumb"><img src="' + esc(src) +
-      '" alt="' + esc(name) + '实物参考图：' + esc(s.slice(0, 42)) + '" loading="lazy"></div>';
+      '" alt="' + esc(name) + '实物参考图：' + esc(s.slice(0, 42)) + '"></div>';
   }
 
   /* ---------- 整套预算合计 ---------- */
@@ -213,11 +213,41 @@
     return warns;
   }
 
+  /* ---------- 主色 ≤ 3 的色块可视化（NO.004 外观增强，不参与规则判定） ---------- */
+  const SWATCH_COLORS = {
+    '浅中性': '#E9E2D3', '灰': '#8C8C88', '蓝': '#41597A', '黑': '#232320',
+    '大地色': '#A98862', '绿': '#5C6B52', '亮色': '#C8805A',
+    '白': '#F6F4EE', '米白': '#EDE6D6', '燕麦': '#D9CDB6', '浅灰': '#C9CBC8',
+    '炭灰': '#4A4C4B', '藏蓝': '#2B3C5B', '靛蓝': '#3B4F79', '浅蓝': '#A9C6DC',
+    '卡其': '#B39B72', '棕': '#7C6046', '军绿': '#586045'
+  };
+  function colorSwatchesHTML(s) {
+    const logic = String((s && s.color_logic) || '');
+    const m = logic.match(/以\s*([^（(]+?)\s*为主/);
+    let names = (m ? m[1] : '').split(/[、,，\/]/).map(x => x.trim()).filter(Boolean).slice(0, 3);
+    if (!names.length) return '';
+    return '<div class="swatches"><span class="swatches__label">主色 / COLOR PALETTE</span>' +
+      names.map(n => '<span class="swatches__chip"><i class="swatches__dot" style="background:' +
+        (SWATCH_COLORS[n] || '#B9B1A0') + '"></i>' + esc(n) + '</span>').join('') +
+      '<span class="swatches__cap">共 ' + names.length + ' 色 · ≤ 3 ✓</span></div>';
+  }
+
+  /* ---------- 示例成品角标：只在首屏预渲染时显示 ---------- */
+  function showDemoBadge(on) {
+    const el = $('#demoBadge');
+    if (el) el.hidden = !on;
+  }
+
   /* ---------- 渲染 ---------- */
   function renderSet(s, i, profile) {
     const budgetLabel = W.BUDGETS[profile.budget] ? W.BUDGETS[profile.budget].label : '';
     const tag = (profile.season || '') + ' · ' + budgetLabel;
     const b = budgetInfo(s, profile);
+    const mm = matchedModel(profile);
+    const modelBadge = (i === 0 && mm.list.length)
+      ? '<span class="set__model"><img src="' + esc(mm.list[0].src) + '" alt="' + esc(mm.list[0].label) +
+        '体型参考模特"><em>' + esc(mm.label) + '体型参考</em></span>'
+      : '';
     const items = (s.item || []).map(it => `
       <div class="item">
         ${itemThumb(it, it.name)}
@@ -236,14 +266,16 @@
         <div class="set__head">
           <span class="set__index">SET 0${i + 1}</span>
           <h3 class="set__name">${esc(s.set_name)}</h3>
+          ${modelBadge}
           <span class="set__tag">${esc(tag)}</span>
         </div>
         <div class="set__budget">
           整套合计 <b>¥${b.lo}–${b.hi}</b>
           <span class="${b.ok ? 'ok' : ''}">${b.ok ? '✓ 在 ¥' + b.cap + ' 档内' : '⚠ 超出 ¥' + b.cap + ' 档'}</span>
         </div>
-        <div class="set__reason">${esc(s.suitable_reason)}</div>
+        ${colorSwatchesHTML(s)}
         <div class="items">${items}</div>
+        <div class="set__reason">${esc(s.suitable_reason)}</div>
         <div class="set__foot">
           <div class="note-box">
             <div class="note-box__label">COLOR LOGIC / 配色逻辑</div>
@@ -281,7 +313,7 @@
     $('#resultBox').hidden = false;
     $('#resultTools').hidden = false;
     switchView('cards');
-    if (window.innerWidth < 1080) $('.col-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!state.booting && window.innerWidth < 1080) $('.col-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return warns;
   }
 
@@ -297,6 +329,7 @@
 
   /* ---------- 本地生成 ---------- */
   function generate(silent) {
+    showDemoBadge(false);
     const p = readProfile();
     if (!p.budget) { flagMissing('budget', '先选一下整套预算'); return []; }
     if (!p.season) { flagMissing('season', '先选一下季节，面料要跟着季节走'); return []; }
@@ -319,11 +352,11 @@
   /* ---------- 示例 / 清空 ---------- */
   const DEMO = {
     gender: '女', height: '162', weight: '55', age: '24',
-    body: ['梨形', '腿短'], budget: '300-600', season: '秋',
+    body: ['梨形', '腿短'], budget: '150-300', season: '秋',
     scene: ['通勤上班', '周末出游'], style: ['干净日系', '韩系简约'],
     avoid: ['紧身裤', '亮色'], note: '公司不能穿短裤，肤色偏黄'
   };
-  function fillDemo() {
+  function fillDemo(quiet) {
     $('#height').value = DEMO.height; $('#weight').value = DEMO.weight; $('#age').value = DEMO.age;
     $('#note').value = DEMO.note;
     $$('.chips').forEach(g => {
@@ -332,17 +365,16 @@
       $$('.chip', g).forEach(c => syncChip(c, vals.includes(c.dataset.value)));
     });
     updateModelPreview();
-    toast('已填入示例（女生 · 梨形 / 腿短），可直接点生成');
+    if (!quiet) toast('已填入示例（女生 · 梨形 / 腿短），可直接点生成');
   }
+  /* 清空后不回到空状态：立刻恢复示例成品，首屏永远有东西可看 */
   function resetAll() {
-    $$('input, textarea').forEach(el => { el.value = ''; });
-    $$('.chip').forEach(c => syncChip(c, false));
-    $$('.chips[data-group="gender"] .chip').forEach(c => syncChip(c, c.dataset.value === '不限'));
+    state.variant = 0;
     $$('.chips').forEach(g => { g.style.outline = ''; });
-    state.plan = null; state.profile = null; state.variant = 0;
-    $('#resultBox').hidden = true; $('#resultTools').hidden = true; $('#emptyState').hidden = false;
-    updateModelPreview();
-    toast('已清空');
+    fillDemo(true);
+    generate(true);
+    showDemoBadge(true);
+    toast('已恢复示例方案');
   }
 
   /* ---------- 购物清单 ---------- */
@@ -364,6 +396,7 @@
 
   /* ---------- 大模型生成（可选） ---------- */
   async function generateWithAI() {
+    showDemoBadge(false);
     const p = readProfile();
     if (!p.budget) { flagMissing('budget', '先选一下整套预算'); return; }
     if (!p.season) { flagMissing('season', '先选一下季节'); return; }
@@ -413,8 +446,27 @@
       btn.disabled = false; btn.innerHTML = '生成搭配方案 <span aria-hidden="true">→</span>';
     }, 160);
   });
-  $('#btnDemo').addEventListener('click', fillDemo);
+  $('#btnDemo').addEventListener('click', () => fillDemo());
   $('#btnReset').addEventListener('click', resetAll);
+  /* 立即体验：预填示例并一键生成，先看结果再改自己的数据 */
+  $('#btnTry').addEventListener('click', () => {
+    fillDemo(true);
+    generate();
+    const col = $('.col-result');
+    if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('已用示例数据生成 · 现在可以慢慢改成你自己的信息');
+  });
+  /* 分享：优先系统分享，降级为复制链接 */
+  $('#btnShare').addEventListener('click', async () => {
+    const url = location.href.split('#')[0];
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: '型录 FIT NOTE · 平价穿搭手册', text: '按预算、身材与季节排好的平价穿搭方案', url });
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    toast(await copyText(url) ? '页面链接已复制，可直接分享' : '复制失败');
+  });
   $('#btnAI').addEventListener('click', generateWithAI);
   $('#tabCards').addEventListener('click', () => switchView('cards'));
   $('#tabJson').addEventListener('click', () => switchView('json'));
@@ -453,6 +505,14 @@
   /* 初始：补齐 aria-pressed 与体型模特预览 */
   $$('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.classList.contains('is-on'))));
   updateModelPreview();
+
+  /* 首屏成品：静默预填示例 + 走本地规则引擎渲染一套真实方案。
+     不调用大模型、不弹提示、不自动滚动；空状态从此不再出现。 */
+  state.booting = true;
+  fillDemo(true);
+  generate(true);
+  state.booting = false;
+  showDemoBadge(true);
 
   /* 开场入场序列：由 <head> 内联脚本在 load 后加 .intro-ready 触发，
      具体动画全部在 styles.css 的 NO.003 段落，用纯 CSS keyframes 实现；
