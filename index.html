@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>型录 FIT NOTE · 平价穿搭手册（男女通用）</title>
 <meta name="description" content="按性别、身材、预算、季节与场景，输出严格结构化 JSON 的平价穿搭方案，含体型匹配模特与单品实物参考图。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23fbf9f4'/%3E%3Crect x='3' y='3' width='58' height='58' fill='none' stroke='%23231f1c' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23b23b26'%3EF%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="styles.css">
 <script>
 /* 开场入场开关：仅在允许动效时，于页面 load 完成后放行 CSS 入场序列。
@@ -55,24 +56,30 @@
 
   <header class="masthead reveal">
     <div class="masthead__main">
-      <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭手册 &nbsp;·&nbsp; NO.002</p>
+      <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭手册 &nbsp;·&nbsp; NO.004</p>
       <h1>型录<span class="h1__dot">.</span></h1>
       <div class="hero-hook">
         <span class="hero-hook__kicker">THE PRICE HOOK / 省钱是最大钩子</span>
         <p class="hero-hook__num">¥150–300 <em>一套搞定</em></p>
         <p class="hero-hook__sub">4 件单品 · 每件带实物参考图与价格 · 主色 ≤ 3 · 绝不超预算</p>
         <button type="button" id="btnTry" class="btn btn--try">立即体验 <span aria-hidden="true">→</span></button>
-        <span class="hero-hook__note">已备好一套示例方案 · 先看结果，再慢慢改自己的数据</span>
+        <span class="hero-hook__note">已备好示例成品 · 先看结果，再改自己的数据</span>
       </div>
       <p class="lede">填一次身材与预算，给你两套能直接照着买的搭配。<br>男女都能用 —— 单品都是国内常见基础款，不追潮牌、不超预算、不浮夸。</p>
     </div>
     <div class="masthead__side">
-      <div class="issue"><span>ISSUE</span><strong>02</strong><span>2026 / 全年</span></div>
+      <div class="issue"><span>ISSUE</span><strong>04</strong><span>2026 / 全年</span></div>
       <p class="side-note">规则内置 · 本地生成<br>体型模特 + 单品实物参考图</p>
     </div>
   </header>
 
   <div class="rule-heavy" aria-hidden="true"></div>
+
+  <!-- 移动端吸顶切换条：先看成品 / 改条件，不新增任何表单字段 -->
+  <nav class="quick-switch" id="quickSwitch" aria-label="快速切换">
+    <button type="button" class="quick-switch__btn is-active" data-target="result">先看成品</button>
+    <button type="button" class="quick-switch__btn" data-target="form">改我的条件</button>
+  </nav>
 
   <main class="layout">
 
@@ -228,7 +235,6 @@
       </form>
 
       <div class="actions">
-        <p class="actions__lead">已按示例预选 3 步 · 直接点下面就能出你自己的方案</p>
         <button type="button" id="btnGenerate" class="btn btn--primary">生成搭配方案 <span aria-hidden="true">→</span></button>
         <div class="actions__sub">
           <button type="button" id="btnDemo" class="btn btn--ghost">填入示例</button>
@@ -271,10 +277,6 @@
         <button type="button" id="btnRegenerate" class="tool">换一组</button>
       </div>
 
-      <div class="demo-badge" id="demoBadge" hidden>
-        <b>示例方案</b><span>已按示例数据排好一套成品 · 点「立即体验」或「生成搭配方案」换成你的数据</span>
-      </div>
-
       <div id="emptyState" class="empty" hidden>
         <div class="empty__big" aria-hidden="true">01</div>
         <p class="empty__title">示例方案正在排版</p>
@@ -284,7 +286,12 @@
       </div>
 
       <div id="resultBox" hidden>
-        <div class="audit" id="auditBar" role="status"></div>
+        <div class="result-strip">
+          <div class="demo-badge" id="demoBadge" hidden>
+            <b>示例方案</b><span>当前为示例数据，点「生成」换成你的</span>
+          </div>
+          <div class="audit" id="auditBar" role="status"></div>
+        </div>
 
         <div id="viewCards" class="sets"></div>
 
