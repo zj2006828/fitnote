@@ -147,6 +147,7 @@
       badge.hidden = false;
       badge.dataset.lookModel = m.list[0].src;
       badge.dataset.lookGender = p.gender || '';
+      badge.dataset.lookTier = (W.TIER_KEYS && W.TIER_KEYS[p.budget]) || 'base';
       const img = badge.querySelector('img');
       if (img) img.src = m.list[0].src;
     });
@@ -292,10 +293,37 @@
       { key: 'tee|pants|leather', src: 'assets/look-m8.jpg', gender: '男' }
     ];
 
-    function find(keys, gender) {
+    /* NO.008 四档预算专属同款试穿图：plus / pro / lux 各 16 张女装 + 8 张男装，按生成顺序一一对应 */
+    const TIER_LOOK_KEYS = {
+      女: [
+        'knit|skirt|sneaker', 'shirt|pants|sneaker', 'knit|pants|leather', 'shirt|skirt|leather',
+        'knit|skirt|leather', 'knit|pants|sneaker', 'shirt|skirt|sneaker', 'jacket|pants|sneaker',
+        'jacket|pants|leather', 'jacket|skirt|sneaker', 'jacket|skirt|leather', 'tee|pants|sneaker',
+        'tee|pants|leather', 'tee|skirt|sneaker', 'tee|skirt|leather', 'shirt|pants|leather'
+      ],
+      男: [
+        'knit|pants|sneaker', 'tee|pants|sneaker', 'shirt|pants|sneaker', 'jacket|pants|sneaker',
+        'jacket|pants|leather', 'shirt|pants|leather', 'knit|pants|leather', 'tee|pants|leather'
+      ]
+    };
+    ['plus', 'pro', 'lux'].forEach(tier => {
+      ['女', '男'].forEach(g => {
+        TIER_LOOK_KEYS[g].forEach((key, idx) => {
+          LOOKS.push({
+            key: key,
+            src: 'assets/look-' + tier + '-' + (g === '女' ? 'f' : 'm') + (idx + 1) + '.jpg',
+            gender: g,
+            tier: tier
+          });
+        });
+      });
+    });
+
+    function find(keys, gender, tier) {
       if (!keys || keys.length < 3) return null;
       const sig = keys.slice(0, 3).join('|');
-      const list = LOOKS.filter(l => l.key === sig);
+      const wantTier = tier || 'base';
+      const list = LOOKS.filter(l => (l.tier || 'base') === wantTier && l.key === sig);
       if (!list.length) return null;
       if (gender && gender !== '不限') return list.find(l => l.gender === gender) || null;
       /* 「不限 / 中性」的服装池与女生共用，直接匹配已备好的同款图 */
@@ -306,10 +334,11 @@
       $$('.set__model').forEach(node => {
         const keys = (node.dataset.lookItems || '').split(',').filter(Boolean);
         const gender = node.dataset.lookGender || '';
+        const tier = node.dataset.lookTier || 'base';
         const img = node.querySelector('img');
         const em = node.querySelector('em');
         if (!img) return;
-        const hit = find(keys, gender);
+        const hit = find(keys, gender, tier);
         if (hit) {
           if (img.getAttribute('src') !== hit.src) img.src = hit.src;
           node.dataset.lookReal = '1';
@@ -332,13 +361,14 @@
     const tag = (profile.season || '') + ' · ' + budgetLabel;
     const b = budgetInfo(s, profile);
     const mm = matchedModel(profile);
+    const lookTier = (W.TIER_KEYS && W.TIER_KEYS[profile.budget]) || 'base';
     const lookKeys = (s.item || []).slice(0, 3)
       .map(it => W.itemImageKey(it.suggest, it.name));
-    const hitLook = TryOn.find(lookKeys, profile.gender);
+    const hitLook = TryOn.find(lookKeys, profile.gender, lookTier);
     const modelBadge = mm.list.length
       ? '<button type="button" class="set__model" data-look="' + i +
         '" data-look-model="' + esc(mm.list[0].src) + '" data-look-items="' + esc(lookKeys.join(',')) +
-        '" data-look-gender="' + esc(profile.gender || '') + '" data-look-real="' + (hitLook ? '1' : '0') +
+        '" data-look-gender="' + esc(profile.gender || '') + '" data-look-tier="' + esc(lookTier) + '" data-look-real="' + (hitLook ? '1' : '0') +
         '" title="' + (hitLook ? '点击放大查看模特身穿本套同款搭配' : '点击放大查看体型参考模特') +
         '" aria-label="查看 SET 0' + (i + 1) + (hitLook ? ' 模特同款试穿大图' : ' 体型参考大图') + '">' +
         '<img src="' + esc(hitLook ? hitLook.src : mm.list[0].src) +

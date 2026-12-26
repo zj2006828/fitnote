@@ -15,6 +15,7 @@
 
   const {
     SYSTEM_PROMPT, STYLE_POOL, STYLE_MAP, COMPAT, BUDGETS, SEASONS,
+    TIER_KEYS, TIERS, TIER_EXTRAS, tierItem,
     FIXES, AVOID_RULES, SCENES, COLOR_GROUP, DARK_COLORS, LIGHT_COLORS, UNIVERSAL,
     GENDER_POOLS
   } = W;
@@ -149,6 +150,8 @@
     const season = SEASONS[p.season] ? p.season : '夏';
     const budgetKey = BUDGETS[p.budget] ? p.budget : '300-600';
     const budget = BUDGETS[budgetKey];
+    const tierKey = TIER_KEYS[budgetKey] || 'base';
+    const tierInfo = TIERS[tierKey];
     const seasonInfo = SEASONS[season];
     /* 性别：兼容旧调用（不传则按男生），女 / 不限 走独立下装与鞋款池 */
     const gender = p.gender || '男';
@@ -180,7 +183,14 @@
     /* 逐套生成 */
     const collocation_list = styleKeys.map((key, idx) => {
       const pool = STYLE_POOL[key];
-      const pools = { top: pool.tops, bottom: pool.bottoms, shoes: pool.shoes, acc: pool.accs };
+      const extra = (TIER_EXTRAS[tierKey] && TIER_EXTRAS[tierKey][key]) || {};
+      /* 本价位专属加款排在同品类前面，保证不同预算真的能选到不同衣服 */
+      const pools = {
+        top: (extra.tops || []).concat(pool.tops),
+        bottom: (extra.bottoms || []).concat(pool.bottoms),
+        shoes: (extra.shoes || []).concat(pool.shoes),
+        acc: (extra.accs || []).concat(pool.accs)
+      };
       const setSeed = seedBase + '|set' + idx + '|v' + variant;
 
       let top = pick(pools.top, 'top', season, cons, avoidFns, scenePrefers, setSeed, variant);
@@ -206,13 +216,19 @@
       top = fixed.triple[0]; bottom = fixed.triple[1]; shoes = fixed.triple[2];
       const groups = fixed.groups;
 
+      /* 按预算线落地面料 / 剪裁 / 细节，四档不再共用同一句单品描述 */
+      top = tierItem(top, 'top', budgetKey);
+      bottom = tierItem(bottom, 'bottom', budgetKey);
+      shoes = tierItem(shoes, 'shoes', budgetKey);
+
       const isNone = !acc || acc.n === '无';
+      const accUp = isNone ? acc : tierItem(acc, 'acc', budgetKey);
       const accBase = isNone ? [0, 0] : budget.acc;
       const item = [
         { name: '上衣', suggest: top.n, price_range: priceRange(budget.top, setSeed + '|top'), tips: top.tip },
         { name: '下装', suggest: bottom.n, price_range: priceRange(budget.bottom, setSeed + '|bottom'), tips: bottom.tip },
         { name: '鞋子', suggest: shoes.n, price_range: priceRange(budget.shoes, setSeed + '|shoes'), tips: shoes.tip },
-        { name: '配饰（可选）', suggest: isNone ? '无' : acc.n, price_range: priceRange(accBase, setSeed + '|acc'), tips: isNone ? '不额外增加预算，保持干净' : acc.tip }
+        { name: '配饰（可选）', suggest: isNone ? '无' : accUp.n, price_range: priceRange(accBase, setSeed + '|acc'), tips: isNone ? '不额外增加预算，保持干净' : accUp.tip }
       ];
 
       const sceneShort = scenes[0] || '日常';
@@ -237,7 +253,7 @@
       const wear_step = seasonInfo.fabric + '。' + (fixKeys.length ? primary.step : seasonInfo.step);
 
       return {
-        set_name: pool.label + '｜' + who + ' · ' + season + '季' + sceneShort + '套装',
+        set_name: pool.label + ' · ' + tierInfo.name + '｜' + who + ' · ' + season + '季' + sceneShort + '套装',
         suitable_reason,
         item,
         color_logic,
@@ -252,7 +268,7 @@
 
     const budgetShort = budget.label.replace(' / 整套', '');
     const summary = '按' + who + '版型，围绕' + bodyText + '，优先' + primary.goal +
-      '，用 ' + styleLabels.join(' / ') + ' 落地，只上国内容易买到的常规基础款，整套压在 ' + budgetShort + ' 以内。' +
+      '，用 ' + styleLabels.join(' / ') + ' 落地，本档按「' + tierInfo.name + '」（' + tierInfo.focus + '）挑款，只上国内容易买到的常规款，整套压在 ' + budgetShort + ' 以内。' +
       missingHint(p, hasBodyInfo);
 
     const total_style = styleLabels[0] + ' 为主 / ' + styleLabels[1] + ' 为辅' +
