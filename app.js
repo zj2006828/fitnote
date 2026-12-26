@@ -111,6 +111,7 @@
       fig.innerHTML = '';
       hint.hidden = false;
       tag.textContent = '未选体型';
+      syncResultModel();
       return;
     }
     const m = W.modelAssets(picked, p.gender || '不限');
@@ -121,6 +122,7 @@
       '</figure>').join('');
     hint.hidden = true;
     tag.textContent = m.label;
+    syncResultModel();
   }
 
   function briefModelsHTML(profile) {
@@ -129,6 +131,21 @@
       m.list.map(f =>
         '<div class="brief__model"><img src="' + esc(f.src) + '" alt="" loading="lazy">' +
         '<span>' + esc(f.label) + '</span></div>').join('');
+  }
+
+  /* 体型 / 性别变化时同步结果卡与摘要里的模特缩略图，无需重新生成方案 */
+  function syncResultModel() {
+    if (!state.plan) return;
+    const p = readProfile();
+    const m = matchedModel(p);
+    const brief = $('#briefModels');
+    if (brief) brief.innerHTML = briefModelsHTML(p);
+    const badge = $('.set__model');
+    if (!badge) return;
+    if (!m.list.length) { badge.hidden = true; return; }
+    badge.hidden = false;
+    badge.innerHTML = '<img src="' + esc(m.list[0].src) + '" alt="' + esc(m.list[0].label) +
+      '体型参考模特"><em>' + esc(m.label) + '体型参考</em>';
   }
 
   /* ---------- 单品实物参考图 ---------- */
@@ -261,19 +278,22 @@
         </div>
       </div>`).join('');
     return `
-      <article class="set">
+      <article class="set ${i === 0 ? 'set--best' : 'set--alt'}">
         <div class="set__ghost" aria-hidden="true">0${i + 1}</div>
         <div class="set__head">
           <span class="set__index">SET 0${i + 1}</span>
+          ${i === 0 ? '<span class="set__best">主推 / BEST MATCH</span>' : ''}
           <h3 class="set__name">${esc(s.set_name)}</h3>
           ${modelBadge}
           <span class="set__tag">${esc(tag)}</span>
         </div>
-        <div class="set__budget">
-          整套合计 <b>¥${b.lo}–${b.hi}</b>
-          <span class="${b.ok ? 'ok' : ''}">${b.ok ? '✓ 在 ¥' + b.cap + ' 档内' : '⚠ 超出 ¥' + b.cap + ' 档'}</span>
+        <div class="set__meta-row">
+          <div class="set__budget">
+            整套合计 <b>¥${b.lo}–${b.hi}</b>
+            <span class="${b.ok ? 'ok' : ''}">${b.ok ? '✓ 在 ¥' + b.cap + ' 档内' : '⚠ 超出 ¥' + b.cap + ' 档'}</span>
+          </div>
+          ${colorSwatchesHTML(s)}
         </div>
-        ${colorSwatchesHTML(s)}
         <div class="items">${items}</div>
         <div class="set__reason">${esc(s.suitable_reason)}</div>
         <div class="set__foot">
@@ -438,6 +458,26 @@
   }
 
   /* ---------- 事件绑定 ---------- */
+  /* 移动端吸顶切换条：先看成品 / 改我的条件 */
+  const qsBtns = $$('.quick-switch__btn');
+  function setQuickActive(which) {
+    qsBtns.forEach(b => b.classList.toggle('is-active', b.dataset.target === which));
+  }
+  qsBtns.forEach(btn => btn.addEventListener('click', () => {
+    const target = btn.dataset.target === 'form' ? $('.col-form') : $('.col-result');
+    setQuickActive(btn.dataset.target);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  if ('IntersectionObserver' in window && qsBtns.length) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) setQuickActive(e.target.classList.contains('col-form') ? 'form' : 'result');
+      });
+    }, { rootMargin: '-64px 0px -55% 0px', threshold: 0 });
+    io.observe($('.col-form'));
+    io.observe($('.col-result'));
+  }
+
   $('#btnGenerate').addEventListener('click', () => {
     const btn = $('#btnGenerate');
     btn.disabled = true; btn.textContent = '正在排版…';
