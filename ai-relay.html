@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AI 中转页 · 型录 FIT NOTE</title>
+<style>html,body{margin:0;padding:0;height:0;overflow:hidden;background:transparent}</style>
+</head>
+<body>
+<!--
+  AI 中转页：只被主站以隐藏 iframe 的方式加载。
+  主站在自有域名（https://aihub-hobby.cc.cd）下运行时，浏览器直接请求云服务会被 Origin 白名单拦截；
+  这个页面由托管域名（mens-outfit-guide-02720.app.workbuddy.host）提供，Origin 合法，
+  因此由它代为调用云端大模型，再通过 postMessage 把流式结果回传给主站。
+-->
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script>
+(function () {
+  'use strict';
+  var ME = 'fitnote-ai-relay';
+  var HOST = 'fitnote-ai-host';
+  var parentWin = window.parent;
+  if (!parentWin || parentWin === window) return;
+
+  var CLOUD = {
+    endpoint: 'https://mens-outfit-guide-02720.app.workbuddy.host',
+    oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+    publishableKey: 'wbpk_rNF8MO3qq7RN03RLCBvuWc_Occti0VMukjQ9l5yrD9IRVS0fIy0w8zp'
+  };
+  var PREFER = ['fast-model', 'deepseek-v4-flash', 'glm-5.3-flash', 'balanced-model', 'hy4flash-free', 'auto'];
+
+  var client = null;
+  var modelId = null;
+  var lastAt = 0;
+  var jobs = {};
+
+  function post(msg) {
+    try { parentWin.postMessage(Object.assign({ source: ME }, msg), '*'); } catch (e) {}
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function getClient() {
+    if (client) return client;
+    var WB = window.WorkBuddyCloud;
+    if (!WB || typeof WB.createWorkBuddyCloud !== 'function') return null;
+    try { client = WB.createWorkBuddyCloud(CLOUD); } catch (e) { client = null; }
+    return client;
+  }
+
+  function pickModel(force) {
+    if (modelId && !force) return Promise.resolve(modelId);
+    var c = getClient();
+    if (!c || !c.llm || !c.llm.models) return Promise.resolve(null);
+    return Promise.race([
+      c.llm.models.list(),
+      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('AI_TIMEOUT')); }, 8000); })
+    ]).then(function (list) {
+      var ok = (list || []).filter(function (m) { return m && m.disabled !== true && m.enabled !== false && m.id; });
+      if (!ok.length) { modelId = null; return null; }
+      var hit = null;
+      for (var i = 0; i < PREFER.length && !hit; i++) {
+        for (var j = 0; j < ok.length; j++) { if (ok[j].id === PREFER[i]) { hit = ok[j]; break; } }
+      }
+      modelId = (hit || ok[0]).id;
+      return modelId;
+    }).catch(function () { modelId = null; return null; });
+  }
+
+  function ser(e) {
+    var code = (e && e.error && e.error.code) || '';
+    return {
+      name: (e && e.name) || 'Error',
+      message: (e && e.message) || String(e || ''),
+      status: (e && e.status) || 0,
+      code: code
+    };
+  }
+
+  function startJob(d) {
+    var id = d.id;
+    var ctl = new AbortController();
+    jobs[id] = { ctl: ctl };
+    var o = d.opts || {};
+
+    (async function () {
+      var c = getClient();
+      if (!c || !c.llm || !c.llm.chat || !c.llm.chat.completions || !c.llm.models) {
+        post({ type: 'error', id: id, error: { name: 'Error', message: 'AI_SDK_MISSING', status: 0, code: '' } });
+        return;
+      }
+      var lastErr = null;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          var mid = await pickModel(attempt > 0 || !!o.retryModel);
+          if (!mid) {
+            post({ type: 'error', id: id, error: { name: 'Error', message: 'AI_NO_MODEL', status: 0, code: '' } });
+            return;
+          }
+          var gap = 900 - (Date.now() - lastAt);
+          if (gap > 0) await sleep(gap);
+          lastAt = Date.now();
+          var text = '';
+          var stream = c.llm.chat.completions.create({
+            model: mid,
+            messages: d.messages || [],
+            stream: true,
+            temperature: o.temperature == null ? 0.7 : o.temperature,
+            signal: ctl.signal
+          });
+          var it = stream[Symbol.asyncIterator]();
+          while (true) {
+            var next = await it.next();
+            if (next.done) break;
+            var chunk = next.value;
+            var choice = chunk && chunk.choices && chunk.choices[0];
+            var delta = choice && choice.delta;
+            if (delta && delta.content) {
+              text += delta.content;
+              post({ type: 'delta', id: id, delta: delta.content, all: text });
+            }
+          }
+          post({ type: 'done', id: id, text: text });
+          return;
+        } catch (e) {
+          lastErr = e;
+          var code = (e && e.error && e.error.code) || '';
+          var retriable = code === 'model_not_granted' || code.indexOf('request_') === 0 || code.indexOf('model_') === 0;
+          if (attempt === 0 && retriable) { modelId = null; continue; }
+          break;
+        }
+      }
+      post({ type: 'error', id: id, error: ser(lastErr) });
+    })()
+      .catch(function (e) { post({ type: 'error', id: id, error: ser(e) }); })
+      .then(function () { delete jobs[id]; });
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== parentWin) return;
+    var d = ev.data;
+    if (!d || d.source !== HOST) return;
+    if (d.type === 'run') startJob(d);
+    else if (d.type === 'abort') {
+      var j = jobs[d.id];
+      if (j && j.ctl) { try { j.ctl.abort(); } catch (e) {} }
+    }
+  });
+
+  post({ type: 'ready', v: 1 });
+})();
+</script>
+</body>
+</html>

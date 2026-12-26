@@ -566,6 +566,120 @@
     let lastAt = 0;
     let lastErrorText = '';
 
+    const HOST_ORIGIN = (() => {
+      try { return new URL(CLOUD_PUBLIC.endpoint).origin; } catch (e) { return CLOUD_PUBLIC.endpoint; }
+    })();
+    const RELAY_SHARE = 'V6MIZNQO6V';
+
+    /* 中转通道：页面不在云服务 Origin 白名单里时（自有域名 aihub-hobby.cc.cd / 本地预览），
+       浏览器直接调模型会被 CORS 拦截。改为在页面里挂一个隐藏 iframe，
+       加载托管域名下的 ai-relay.html（Origin 合法）代调模型，流式结果用 postMessage 回传。 */
+    const Relay = (() => {
+      let frame = null;
+      let ready = null;
+      let readyResolve = null;
+      let readyReject = null;
+      let seq = 0;
+      const jobs = new Map();
+
+      function post(msg) {
+        if (frame && frame.contentWindow) frame.contentWindow.postMessage(msg, HOST_ORIGIN);
+      }
+      function onMessage(e) {
+        if (e.origin !== HOST_ORIGIN) return;
+        const d = e.data;
+        if (!d || d.source !== 'fitnote-ai-relay') return;
+        if (d.type === 'ready') { if (readyResolve) readyResolve(); return; }
+        const job = jobs.get(d.id);
+        if (!job) return;
+        if (d.type === 'delta') { job.last = Date.now(); if (job.onDelta) job.onDelta(d.delta || '', d.all || ''); return; }
+        if (d.type === 'done') { job.finish(null, d.text || ''); return; }
+        if (d.type === 'error') {
+          const raw = d.error || {};
+          const err = new Error(raw.message || 'AI_RELAY_ERROR');
+          if (raw.name) err.name = raw.name;
+          if (raw.status) err.status = raw.status;
+          err.error = { code: raw.code || '' };
+          job.finish(err);
+        }
+      }
+      function ensure() {
+        if (ready) return ready;
+        if (typeof document === 'undefined' || !document.body) return Promise.reject(new Error('AI_SDK_MISSING'));
+        ready = new Promise((resolve, reject) => {
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true; readyResolve = null; readyReject = null;
+            reject(new Error('AI_SDK_MISSING'));
+          }, 9000);
+          readyResolve = () => {
+            if (settled) return;
+            settled = true; clearTimeout(timer);
+            resolve(true);
+          };
+          readyReject = () => {
+            if (settled) return;
+            settled = true; clearTimeout(timer);
+            reject(new Error('AI_SDK_MISSING'));
+          };
+          window.addEventListener('message', onMessage);
+          const f = document.createElement('iframe');
+          f.setAttribute('aria-hidden', 'true');
+          f.setAttribute('tabindex', '-1');
+          f.title = 'AI relay';
+          f.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;pointer-events:none';
+          f.src = CLOUD_PUBLIC.endpoint + '/ai-relay.html?sharecode=' + encodeURIComponent(RELAY_SHARE);
+          frame = f;
+          document.body.appendChild(f);
+        });
+        ready.catch(() => {
+          ready = null;
+          try { if (frame && frame.parentNode) frame.parentNode.removeChild(frame); } catch (e) {}
+          frame = null;
+        });
+        return ready;
+      }
+      function run(messages, o) {
+        return ensure().then(() => new Promise((resolve, reject) => {
+          const id = ++seq;
+          const maxTotal = o.maxTotal || 90000;
+          const job = { last: Date.now(), onDelta: o.onDelta, done: false, finish: null };
+          let idleTimer = 0, totalTimer = 0;
+          const onAbort = () => {
+            post({ source: 'fitnote-ai-host', type: 'abort', id });
+            const ae = new Error('aborted'); ae.name = 'AbortError';
+            job.finish(ae);
+          };
+          job.finish = (err, text) => {
+            if (job.done) return;
+            job.done = true;
+            jobs.delete(id);
+            clearInterval(idleTimer); clearTimeout(totalTimer);
+            if (o.signal) o.signal.removeEventListener('abort', onAbort);
+            if (err) reject(err); else resolve(text);
+          };
+          jobs.set(id, job);
+          if (o.signal) {
+            if (o.signal.aborted) { onAbort(); return; }
+            o.signal.addEventListener('abort', onAbort, { once: true });
+          }
+          const tooSlow = () => {
+            post({ source: 'fitnote-ai-host', type: 'abort', id });
+            const te = new Error('AI_TIMEOUT'); te.name = 'TimeoutError';
+            job.finish(te);
+          };
+          idleTimer = setInterval(() => { if (!job.done && Date.now() - job.last > 16000) tooSlow(); }, 1000);
+          totalTimer = setTimeout(() => { if (!job.done) tooSlow(); }, maxTotal);
+          post({
+            source: 'fitnote-ai-host', type: 'run', id, messages,
+            opts: { temperature: o.temperature, retryModel: !!o.retryModel }
+          });
+        }));
+      }
+      return { run };
+    })();
+
     function getClient() {
       if (client) return client;
       const WB = window.WorkBuddyCloud;
@@ -624,8 +738,8 @@
       return 'AI 服务暂时不可用' + (code ? '（' + code + '）' : '');
     }
 
-    /* 单次流式调用：把 SSE 增量拼成完整文本；失败时换一个模型重试一次 */
-    async function run(messages, opts) {
+    /* 单次流式调用（托管域名直连）：把 SSE 增量拼成完整文本；失败时换一个模型重试一次 */
+    async function runDirect(messages, opts) {
       const c = getClient();
       if (!c) throw new Error('AI_SDK_MISSING');
       const o = opts || {};
@@ -690,6 +804,31 @@
         }
       }
       throw new Error('AI_NO_MODEL');
+    }
+
+    /* 单次流式调用（中转通道）：经由托管域名下的 ai-relay.html 代为调用，协议与直连一致 */
+    async function runViaRelay(messages, opts) {
+      const o = opts || {};
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await Relay.run(messages, Object.assign({}, o, { retryModel: attempt > 0 }));
+        } catch (e) {
+          if (o.signal && o.signal.aborted) { const ae = new Error('aborted'); ae.name = 'AbortError'; throw ae; }
+          if (e && e.name === 'TimeoutError') throw e;
+          const code = (e && e.error && e.error.code) || '';
+          const retriable = code === 'model_not_granted' || code.indexOf('request_') === 0 || code.indexOf('model_') === 0;
+          if (attempt === 0 && retriable) continue;
+          throw e;
+        }
+      }
+      throw new Error('AI_NO_MODEL');
+    }
+
+    /* 对外的统一入口：托管域名内直接调模型，其它来源（自有域名等）走中转通道 */
+    async function run(messages, opts) {
+      let hosted = false;
+      try { hosted = location.origin === HOST_ORIGIN; } catch (e) { hosted = false; }
+      return hosted ? runDirect(messages, opts) : runViaRelay(messages, opts);
     }
 
     return { available, run, friendly };
