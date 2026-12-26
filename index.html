@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>型录 FIT NOTE · 平价穿搭手册（男女通用）</title>
-<meta name="description" content="按性别、身材、预算、季节与场景，输出严格结构化 JSON 的平价穿搭方案，含体型匹配模特与单品实物参考图。">
+<title>型录 FIT NOTE · 平价穿搭同好站 · AI 搭配与穿搭问答</title>
+<meta name="description" content="面向平价穿搭同好的智能网页应用：AI 穿搭顾问在线问答，AI 按性别、身材、预算、季节与场景生成整套搭配方案，附体型匹配模特与单品实物参考图。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23fbf9f4'/%3E%3Crect x='3' y='3' width='58' height='58' fill='none' stroke='%23231f1c' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23b23b26'%3EF%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,20 +56,20 @@
 
   <header class="masthead reveal">
     <div class="masthead__main">
-      <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭手册 &nbsp;·&nbsp; NO.004</p>
+      <p class="eyebrow"><span class="eyebrow__mark"></span>FIT NOTE &nbsp;/&nbsp; 平价穿搭同好站 &nbsp;·&nbsp; NO.010</p>
       <h1>型录<span class="h1__dot">.</span></h1>
       <div class="hero-hook">
         <span class="hero-hook__kicker">THE PRICE HOOK / 省钱是最大钩子</span>
         <p class="hero-hook__num">¥150–300 <em>一套搞定</em></p>
-        <p class="hero-hook__sub">4 件单品 · 每件带实物参考图与价格 · 主色 ≤ 3 · 绝不超预算</p>
-        <button type="button" id="btnTry" class="btn btn--try">立即体验 <span aria-hidden="true">→</span></button>
+        <p class="hero-hook__sub">AI 生成整套搭配 · 4 件单品带实物参考图 · 主色 ≤ 3 · 绝不超预算</p>
+        <button type="button" id="btnTry" class="btn btn--try">立即体验 AI 搭配 <span aria-hidden="true">→</span></button>
         <span class="hero-hook__note">已备好示例成品 · 先看结果，再改自己的数据</span>
       </div>
-      <p class="lede">填一次身材与预算，给你两套能直接照着买的搭配。<br>男女都能用 —— 单品都是国内常见基础款，不追潮牌、不超预算、不浮夸。</p>
+      <p class="lede">填一次身材与预算，<b>AI 穿搭顾问</b>给你两套能直接照着买的搭配，还能随时在线问答。<br>男女都能用 —— 单品都是国内常见基础款，不追潮牌、不超预算、不浮夸。</p>
     </div>
     <div class="masthead__side">
-      <div class="issue"><span>ISSUE</span><strong>04</strong><span>2026 / 全年</span></div>
-      <p class="side-note">规则内置 · 本地生成<br>体型模特 + 单品实物参考图</p>
+      <div class="issue"><span>ISSUE</span><strong>10</strong><span>2026 / 全年</span></div>
+      <p class="side-note">AI 问答 + AI 方案生成<br>硬规则校验 · 体型模特 + 实物参考图</p>
     </div>
   </header>
 
@@ -235,27 +235,17 @@
       </form>
 
       <div class="actions">
-        <button type="button" id="btnGenerate" class="btn btn--primary">生成搭配方案 <span aria-hidden="true">→</span></button>
+        <button type="button" id="btnGenerate" class="btn btn--primary"><span class="btn__label"><i class="btn__ai" aria-hidden="true">✦</i> AI 生成搭配方案</span> <span aria-hidden="true">→</span></button>
+        <p class="actions__note"><b>AI 生成</b> · 自动通过预算 / 主色 ≤ 3 / 避雷 / 结构硬规则校验；AI 忙时自动切回本地规则引擎</p>
         <div class="actions__sub">
           <button type="button" id="btnDemo" class="btn btn--ghost">填入示例</button>
           <button type="button" id="btnReset" class="btn btn--ghost">恢复示例</button>
         </div>
       </div>
 
-      <details class="advanced">
-        <summary>高级设置 · 接入大模型（可选）</summary>
-        <div class="advanced__body">
-          <p>默认使用内置规则引擎，离线可用、结果稳定。若你自备兼容 OpenAI 格式的接口，可让大模型按同一套指令生成。</p>
-          <label>API Base<input id="aiBase" type="text" placeholder="https://api.openai.com/v1" autocomplete="off"></label>
-          <label>API Key<input id="aiKey" type="password" placeholder="sk-..." autocomplete="off"></label>
-          <label>模型<input id="aiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off"></label>
-          <div class="advanced__btns">
-            <button type="button" id="btnAI" class="btn btn--outline">用大模型生成</button>
-            <button type="button" id="btnCopyPrompt" class="btn btn--ghost">复制搭配师指令</button>
-          </div>
-          <p class="advanced__warn">Key 只存在当前页面，不会上传或写入文件；接口调用由你的浏览器直连。大模型结果会自动做规则校验，不合规会提示。</p>
-        </div>
-      </details>
+      <div class="advanced advanced--ai">
+        <p class="advanced__ai"><b>无需 API Key、无需登录</b>：站内已接入云端大模型，打开就能用 AI 问答与 AI 生成。<button type="button" id="btnCopyPrompt" class="link-btn">复制搭配师指令</button></p>
+      </div>
     </aside>
 
     <!-- ============ B 栏：结果 ============ -->
@@ -288,7 +278,10 @@
       <div id="resultBox" hidden>
         <div class="result-strip">
           <div class="demo-badge" id="demoBadge" hidden>
-            <b>示例方案</b><span>当前为示例数据，点「生成」换成你的</span>
+            <b>示例方案</b><span>当前为示例数据，点「AI 生成」换成你的</span>
+          </div>
+          <div class="ai-badge" id="aiBadge" hidden>
+            <b>AI 生成</b><span>大模型按你的条件搭配 · 已做硬规则校验</span>
           </div>
           <div class="audit" id="auditBar" role="status"></div>
         </div>
@@ -327,10 +320,45 @@
 
   </main>
 
+  <!-- ============ AI 穿搭顾问：同好问答 ============ -->
+  <section class="ai-qa reveal" id="aiQa" aria-labelledby="aiQaTitle">
+    <div class="ai-qa__head">
+      <p class="eyebrow"><span class="eyebrow__mark"></span>ASK THE EDITOR &nbsp;/&nbsp; AI 穿搭顾问</p>
+      <h2 id="aiQaTitle">同好问答：问穿搭，<em>AI 实时答</em></h2>
+      <p class="ai-qa__sub">不知道一套怎么配？直接问 —— 比如「梨形身材冬天通勤怎么穿」「300 元以内黑色大衣配什么鞋」。可以连续追问，AI 会记住上下文；回答由云端大模型实时生成，免登录、免 API Key。</p>
+      <ul class="ai-qa__abilities">
+        <li><b>AI 问答</b><span>穿搭问题即时回答，可多轮追问</span></li>
+        <li><b>AI 方案生成</b><span>按身材与预算出两套带图方案</span></li>
+        <li><b>硬规则校验</b><span>预算 / 主色 / 避雷不合规即提示</span></li>
+      </ul>
+    </div>
+    <div class="ai-qa__panel">
+      <div class="qa-log" id="qaLog" role="log" aria-live="polite" aria-label="AI 穿搭顾问对话">
+        <div class="qa-msg qa-msg--bot">
+          <span class="qa-msg__who">AI 顾问</span>
+          <div class="qa-msg__body">你好，我是型录的 AI 穿搭顾问。先说说你的身高体重、预算和场合，或者直接问一个具体的搭配问题，我会给出能照着买的平价方案。</div>
+        </div>
+      </div>
+      <div class="qa-chips" id="qaChips" aria-label="可以这样问">
+        <button type="button" class="qa-chip">160cm 梨形身材，预算 300，秋天上课怎么穿？</button>
+        <button type="button" class="qa-chip">男生 175 偏瘦，通勤上班想穿得干净点，有什么建议？</button>
+        <button type="button" class="qa-chip">黑色大衣配什么颜色的裤子和鞋不显沉闷？</button>
+        <button type="button" class="qa-chip">预算 100 元以内，一双百搭的鞋怎么选？</button>
+      </div>
+      <form class="qa-form" id="qaForm" autocomplete="off">
+        <label class="qa-form__label" for="qaInput">向 AI 穿搭顾问提问</label>
+        <input id="qaInput" type="text" maxlength="300" placeholder="输入你的穿搭问题，例如：160cm 110 斤梨形，预算 300，秋天上课怎么穿？" autocomplete="off">
+        <button type="submit" id="qaSend" class="btn btn--primary qa-form__send">提问</button>
+        <button type="button" id="qaStop" class="btn btn--ghost qa-form__stop" hidden>停止</button>
+      </form>
+      <p class="ai-qa__note">回答由 AI 生成，仅作穿搭参考；价格、面料与库存以商品页为准。</p>
+    </div>
+  </section>
+
   <footer class="footer">
     <span>型录 FIT NOTE</span>
-    <span>规则：男女通用 · 身材优先 · 预算刚性 · 主色 ≤ 3 · 最多 2 套 · 国内常见基础款</span>
-    <span>本地生成 · 无需登录</span>
+    <span>AI 问答 + AI 方案生成 · 规则：男女通用 · 身材优先 · 预算刚性 · 主色 ≤ 3 · 最多 2 套</span>
+    <span>AI 免登录可用 · 本地规则引擎兜底</span>
   </footer>
 
 </div>
@@ -352,6 +380,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>

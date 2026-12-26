@@ -233,6 +233,28 @@
     });
     const n = String(plan.taboo || '').split('；').filter(Boolean).length;
     if (n !== 3) warns.push('雷区不是 3 条');
+
+    /* AI 方案追加内容检查：避雷清单、性别版型（本地规则引擎天然满足，不重复检查） */
+    if (source === 'ai') {
+      const avoid = profile.avoid || [];
+      const neg = /紧身裤|短裤|高领|白裤|西装|卫衣|皮鞋|破洞|亮色|帽子/;
+      sets.forEach((s, i) => {
+        const sug = (s.item || []).map(it => String((it && it.suggest) || '')).join(' ');
+        const bottom = String((((s.item || [])[1] || {}).suggest) || '');
+        avoid.forEach(a => {
+          if (a === '亮色') {
+            if (/亮色|荧光|大红色?|亮黄|亮红|宝蓝/.test(sug)) warns.push('第 ' + (i + 1) + ' 套出现避雷元素：亮色');
+          } else if (a === '白裤') {
+            if (/白(?:色)?(?:的)?(?:高腰|直筒|阔腿|牛仔|休闲|西装|九分)?裤/.test(bottom)) warns.push('第 ' + (i + 1) + ' 套出现避雷单品：白裤');
+          } else if (neg.test(a) && sug.indexOf(a) >= 0) {
+            warns.push('第 ' + (i + 1) + ' 套出现避雷单品：' + a);
+          }
+        });
+        if (profile.gender && profile.gender !== '女' && /裙/.test(bottom)) {
+          warns.push('第 ' + (i + 1) + ' 套' + (profile.gender === '男' ? '男装' : '中性') + '出现裙装');
+        }
+      });
+    }
     return warns;
   }
 
@@ -430,13 +452,15 @@
     $('#tabooList').innerHTML = String(plan.taboo || '').split('；').filter(Boolean)
       .map(t => '<li>' + esc(t.trim()) + '</li>').join('');
 
+    const aiBadge = $('#aiBadge');
+    if (aiBadge) aiBadge.hidden = state.source !== 'ai';
     const warns = auditPlan(plan, profile, state.source);
     const bar = $('#auditBar');
     bar.className = 'audit ' + (warns.length ? 'audit--warn' : 'audit--ok');
     bar.innerHTML = '<b>' + (warns.length ? '规则校验 · 需注意' : '规则校验通过') + '</b>' +
       '<span>' + esc(warns.length
         ? warns.slice(0, 3).join('；') + (warns.length > 3 ? ' 等 ' + warns.length + ' 项' : '') +
-          (state.source === 'ai' ? '。建议改用左侧「生成搭配方案」取得完全合规的结果。' : '')
+          (state.source === 'ai' ? '。可点「换一组」重新生成，或稍后重试。' : '')
         : '套数 1–2 · 单品与整套不超预算 · 主色 ≤ 3 · 避雷已过滤 · 雷区 3 条') + '</span>';
 
     $('#emptyState').hidden = true;
@@ -525,46 +549,415 @@
     return lines.join('\n');
   }
 
-  /* ---------- 大模型生成（可选） ---------- */
-  async function generateWithAI() {
-    showDemoBadge(false);
+  /* ============================================================
+     NO.010 AI 能力：云端大模型（免 Key、免登录）
+     - AI 方案生成：大模型按同一套指令输出严格 JSON → 规则校验 → 不合格自动回退本地规则引擎
+     - AI 穿搭顾问：流式问答，可连续追问
+     ============================================================ */
+  const CLOUD_PUBLIC = {
+    endpoint: 'https://mens-outfit-guide-02720.app.workbuddy.host',
+    oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+    publishableKey: 'wbpk_rNF8MO3qq7RN03RLCBvuWc_Occti0VMukjQ9l5yrD9IRVS0fIy0w8zp'
+  };
+
+  const AI = (() => {
+    let client = null;
+    let modelId = null;
+    let lastAt = 0;
+    let lastErrorText = '';
+
+    function getClient() {
+      if (client) return client;
+      const WB = window.WorkBuddyCloud;
+      if (!WB || typeof WB.createWorkBuddyCloud !== 'function') return null;
+      try {
+        client = WB.createWorkBuddyCloud({
+          endpoint: CLOUD_PUBLIC.endpoint,
+          oauthRelayBaseUrl: CLOUD_PUBLIC.oauthRelayBaseUrl,
+          publishableKey: CLOUD_PUBLIC.publishableKey
+        });
+      } catch (e) { client = null; }
+      return client;
+    }
+
+    function available() {
+      const c = getClient();
+      return !!(c && c.llm && c.llm.chat && c.llm.chat.completions && c.llm.models);
+    }
+
+    /* 模型列表只来自云端目录：优先响应快的对话模型，禁用项跳过 */
+    async function pickModel(force) {
+      if (modelId && !force) return modelId;
+      const c = getClient();
+      if (!c || !c.llm || !c.llm.models) return null;
+      try {
+        const list = (await Promise.race([
+          c.llm.models.list(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('AI_TIMEOUT')), 8000))
+        ])) || [];
+        const ok = list.filter(m => m && m.disabled !== true && m.enabled !== false && m.id);
+        if (!ok.length) { modelId = null; return null; }
+        const prefer = ['fast-model', 'deepseek-v4-flash', 'glm-5.3-flash', 'balanced-model', 'hy4flash-free', 'auto'];
+        let hit = null;
+        for (let i = 0; i < prefer.length && !hit; i++) hit = ok.find(m => m.id === prefer[i]) || null;
+        modelId = (hit || ok[0]).id;
+      } catch (e) {
+        modelId = null;
+      }
+      return modelId;
+    }
+
+    function friendly(err) {
+      const code = (err && err.error && err.error.code) || '';
+      const status = err && err.status;
+      if (err && err.message === 'AI_SDK_MISSING') return 'AI 服务脚本没有加载成功（网络受限）';
+      if (err && err.message === 'AI_NO_MODEL') return 'AI 模型目录暂时为空';
+      if (err && err.name === 'TimeoutError') return 'AI 响应超时（网络或服务较慢）';
+      if (code === 'quota_rate_limited' || status === 429) return 'AI 调用有点频繁，请等几秒再试';
+      if (code.indexOf('quota_') === 0) return 'AI 额度暂时用完了，请稍后再试';
+      if (code === 'login_required') return 'AI 服务需要登录后才能使用';
+      if (code.indexOf('auth_') === 0) return '当前访问地址无法直连 AI 服务，请通过官方链接访问';
+      if (code === 'capability_disabled') return 'AI 服务当前未开启';
+      if (code.indexOf('gateway_') === 0 || code.indexOf('model_') === 0) return 'AI 模型服务暂时不可用，请稍后重试';
+      if (code.indexOf('internal_') === 0) return 'AI 服务开小差了，请稍后重试';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return '网络似乎断开了，请检查网络';
+      return 'AI 服务暂时不可用' + (code ? '（' + code + '）' : '');
+    }
+
+    /* 单次流式调用：把 SSE 增量拼成完整文本；失败时换一个模型重试一次 */
+    async function run(messages, opts) {
+      const c = getClient();
+      if (!c) throw new Error('AI_SDK_MISSING');
+      const o = opts || {};
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const mid = await pickModel(attempt > 0);
+        if (!mid) throw new Error('AI_NO_MODEL');
+        const gap = 900 - (Date.now() - lastAt);
+        if (gap > 0) await new Promise(r => setTimeout(r, gap));
+        lastAt = Date.now();
+        const localCtl = new AbortController();
+        const timer = setTimeout(() => localCtl.abort(), (o.maxTotal || 90000));
+        let text = '';
+        try {
+          const req = {
+            model: mid,
+            messages,
+            stream: true,
+            temperature: o.temperature == null ? 0.7 : o.temperature,
+            signal: localCtl.signal
+          };
+          const onOuterAbort = () => localCtl.abort();
+          if (o.signal) {
+            if (o.signal.aborted) localCtl.abort();
+            else o.signal.addEventListener('abort', onOuterAbort, { once: true });
+          }
+          const stream = c.llm.chat.completions.create(req);
+          const it = stream[Symbol.asyncIterator]();
+          const started = Date.now();
+          let lastChunk = Date.now();
+          while (true) {
+            const next = await Promise.race([
+              it.next(),
+              new Promise((_, rej) => setTimeout(() => {
+                const e = new Error('AI_TIMEOUT'); e.name = 'TimeoutError'; rej(e);
+              }, Math.max(1000, 16000 - (Date.now() - lastChunk))))
+            ]);
+            if (next.done) break;
+            lastChunk = Date.now();
+            const chunk = next.value;
+            const choice = chunk && chunk.choices && chunk.choices[0];
+            const d = choice && choice.delta;
+            if (d && d.content) {
+              text += d.content;
+              if (o.onDelta) o.onDelta(d.content, text);
+            }
+            if (Date.now() - started > (o.maxTotal || 90000)) {
+              const e = new Error('AI_TIMEOUT'); e.name = 'TimeoutError'; throw e;
+            }
+          }
+          return text;
+        } catch (e) {
+          localCtl.abort();
+          const abortedByUser = o.signal && o.signal.aborted;
+          if (abortedByUser) { const ae = new Error('aborted'); ae.name = 'AbortError'; throw ae; }
+          if (e && e.name === 'TimeoutError') throw e;
+          const code = (e && e.error && e.error.code) || '';
+          const retriable = code === 'model_not_granted' || code.indexOf('request_') === 0 || code.indexOf('model_') === 0;
+          if (attempt === 0 && retriable) { modelId = null; continue; }
+          throw e;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      throw new Error('AI_NO_MODEL');
+    }
+
+    return { available, run, friendly };
+  })();
+
+  const QA_SYS = [
+    '你是「型录 FIT NOTE」的 AI 穿搭顾问，面向预算有限的学生和上班族，像懂行的编辑朋友：先给结论再讲理由，具体、务实、不端着、不推销。',
+    '回答要求：',
+    '1. 涉及搭配时按「上装 / 下装 / 鞋子 / 可选配饰」列清楚，写清颜色、版型与面料；单品尽量是国内常见基础款；价格按「¥数字–数字」写区间，所有单品合计不得超过用户预算。',
+    '2. 一套搭配主色不超过 3 个，优先黑、白、灰、藏蓝、卡其、燕麦等基础色。',
+    '3. 修饰身材：腿短→高腰、裤鞋同色；梨形→下装 A 字或直筒、深色下装；苹果形→V 领或开衫纵向线条、高腰直筒；溜肩→有肩线或挺括领口；头大→少用高领与膨胀帽型；偏胖→H 版型、哑光挺括面料、拒绝紧身；偏瘦→微宽松叠穿增加量感。',
+    '4. 严格遵守用户的避雷清单；男性不推荐裙装；性别为「不限」时用中性直筒基础款。',
+    '5. 按用户所在季节给面料与厚度建议。',
+    '6. 只回答穿搭、形象与购物相关问题，无关问题用一句话礼貌拉回穿搭；不编造具体店铺链接和库存。',
+    '7. 回答控制在 250 字以内，短句分行，不用表格、不用代码块、不用 Markdown 标题。',
+    '8. 若用户条件齐全，可以提醒他填好页面左侧信息，点「AI 生成搭配方案」获取带模特同款图与实物参考图的两套完整方案。'
+  ].join('\n');
+
+  const QA = (() => {
+    const MAX_TURNS = 10;
+    const history = [];
+    let convId = '';
+    let controller = null;
+    let busy = false;
+    let lastSend = 0;
+
+    function newConvId() {
+      return 'fitnote-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+    function profileBlock() {
+      const p = readProfile();
+      const bits = [];
+      if (p.gender) bits.push('性别：' + p.gender);
+      if (p.height) bits.push('身高：' + p.height + 'cm');
+      if (p.weight) bits.push('体重：' + p.weight + 'kg');
+      if (p.age) bits.push('年龄：' + p.age + '岁');
+      if (p.body && p.body.length) bits.push('体型：' + p.body.join('、'));
+      if (p.budget) bits.push('整套预算：' + ((W.BUDGETS[p.budget] && W.BUDGETS[p.budget].label) || p.budget) + '（合计上限 ¥' + (CAPS[p.budget] || 600) + '）');
+      if (p.season) bits.push('季节：' + p.season);
+      if (p.scene && p.scene.length) bits.push('场景：' + p.scene.join('、'));
+      if (p.style && p.style.length) bits.push('偏好风格：' + p.style.join('、'));
+      if (p.avoid && p.avoid.length) bits.push('避雷：' + p.avoid.join('、'));
+      if (p.note) bits.push('备注：' + p.note);
+      if (!bits.length) return '';
+      return '【我在页面填写的条件】' + bits.join('；') + '\n';
+    }
+    /* 只做轻量加粗（**文字**），全部走文本节点，不解析 HTML，避免模型输出被当成代码执行 */
+    function renderRich(el, text) {
+      el.textContent = '';
+      String(text || '').split(/(\*\*[^*]+\*\*)/g).forEach(part => {
+        if (!part) return;
+        const m = part.match(/^\*\*([^*]+)\*\*$/);
+        if (m) {
+          const b = document.createElement('strong');
+          b.textContent = m[1];
+          el.appendChild(b);
+        } else {
+          el.appendChild(document.createTextNode(part));
+        }
+      });
+    }
+    function bubble(role, text) {
+      const log = $('#qaLog');
+      const wrap = document.createElement('div');
+      wrap.className = 'qa-msg ' + (role === 'me' ? 'qa-msg--me' : 'qa-msg--bot');
+      const who = document.createElement('span');
+      who.className = 'qa-msg__who';
+      who.textContent = role === 'me' ? '我' : 'AI 顾问';
+      const body = document.createElement('div');
+      body.className = 'qa-msg__body';
+      body.textContent = text || '';
+      wrap.appendChild(who);
+      wrap.appendChild(body);
+      log.appendChild(wrap);
+      log.scrollTop = log.scrollHeight;
+      return body;
+    }
+    function setBusy(on) {
+      busy = on;
+      const send = $('#qaSend'), stop = $('#qaStop'), input = $('#qaInput');
+      if (send) { send.disabled = on; send.textContent = on ? '回答中…' : '提问'; }
+      if (stop) stop.hidden = !on;
+      if (input) input.disabled = false;
+    }
+
+    async function ask(text) {
+      const raw = String(text || '').trim();
+      if (!raw) { toast('先输入一个穿搭问题'); return; }
+      if (raw.length > 300) { toast('问题太长啦，控制在 300 字以内'); return; }
+      if (busy) return;
+      const wait = 1500 - (Date.now() - lastSend);
+      if (wait > 0) { toast('提问太快了，稍等一下再问'); return; }
+      if (!AI.available()) {
+        bubble('bot', 'AI 服务脚本没有加载成功（可能是网络受限），暂时无法问答。你仍然可以使用左侧的「AI 生成搭配方案」；若 AI 也不可用，会自动用本地规则引擎生成方案。');
+        return;
+      }
+      lastSend = Date.now();
+      if (!convId) convId = newConvId();
+      bubble('me', raw);
+      const body = bubble('bot', '正在思考…');
+      body.parentNode.classList.add('is-pending');
+      const msgs = [{ role: 'system', content: QA_SYS }]
+        .concat(history.slice(-MAX_TURNS))
+        .concat([{ role: 'user', content: profileBlock() + raw }]);
+      history.push({ role: 'user', content: raw });
+      controller = new AbortController();
+      setBusy(true);
+      let reply = '';
+      try {
+        reply = await AI.run(msgs, {
+          temperature: 0.75,
+          signal: controller.signal,
+          onDelta: (_d, all) => {
+            if (body.parentNode.classList.contains('is-pending')) body.parentNode.classList.remove('is-pending');
+            body.textContent = all;
+            const log = $('#qaLog');
+            log.scrollTop = log.scrollHeight;
+          }
+        });
+        reply = String(reply || '').trim();
+        if (!reply) {
+          body.parentNode.classList.add('is-error');
+          body.textContent = 'AI 这次没有返回内容，请再问一次试试。';
+          history.pop();
+        } else {
+          renderRich(body, reply);
+          history.push({ role: 'assistant', content: reply });
+          while (history.length > MAX_TURNS * 2) history.shift();
+        }
+      } catch (e) {
+        body.parentNode.classList.remove('is-pending');
+        if (e && e.name === 'AbortError') {
+          if (!reply) { body.parentNode.classList.add('is-error'); body.textContent = '已停止回答。可以重新提问。'; history.pop(); }
+          else { history.push({ role: 'assistant', content: reply }); }
+        } else {
+          body.parentNode.classList.add('is-error');
+          body.textContent = (reply ? reply + '\n\n' : '') + AI.friendly(e) + '。可以稍后点「提问」重试，或直接填好左侧信息用「AI 生成搭配方案」。';
+          if (!reply) history.pop(); else history.push({ role: 'assistant', content: reply });
+        }
+      } finally {
+        controller = null;
+        setBusy(false);
+      }
+    }
+
+    function init() {
+      const form = $('#qaForm'), input = $('#qaInput'), stop = $('#qaStop');
+      if (!form) return;
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (!v) { toast('先输入一个穿搭问题'); return; }
+        input.value = '';
+        ask(v);
+      });
+      if (stop) stop.addEventListener('click', () => { if (controller) controller.abort(); });
+      $$('#qaChips .qa-chip').forEach(chip => chip.addEventListener('click', () => ask(chip.textContent)));
+    }
+    return { init, ask };
+  })();
+
+  /* ---------- AI 方案生成（默认主流程，失败自动回退本地规则引擎） ---------- */
+  const AI_PLAN_RULES = [
+    '',
+    '补充输出要求（务必遵守）：',
+    '- 每个 price_range 一律写成「¥数字–数字」形式（例如 ¥89–129），配饰若无写「¥0」，不得出现其他格式。',
+    '- 每套的 color_logic 必须包含「共 N 色」（N 为 1–3 的整数），例如「共 3 色：…」。',
+    '- taboo 必须正好 3 条，用中文分号「；」分隔。',
+    '- 整套预算上限见用户信息：三件主要单品（上衣 + 下装 + 鞋）合计不得超过上限，单品价格也不得超过上限。',
+    '- 只输出一个 JSON 对象本身，不要 markdown 代码块、不要任何解释文字。'
+  ].join('\n');
+
+  function extendPlanPrompt() {
+    return String(ENGINE.SYSTEM_PROMPT || '').replace(/按照这些要求给我开发一个网站\s*$/, '').trim() + AI_PLAN_RULES;
+  }
+
+  /* 给大模型的价格区间（来自站点预算档），让它有明确数字可依，避免整套超预算 */
+  function budgetGuide(budgetKey) {
+    const b = W.BUDGETS[budgetKey];
+    const cap = CAPS[budgetKey] || 600;
+    if (!b) return '整套预算上限 ¥' + cap + '，四件合计不得超过该上限。';
+    const r = (a) => '¥' + ((a && a[0]) || 0) + '–' + ((a && a[1]) || 0);
+    return '价格区间（必须遵守）：上装 ' + r(b.top) + '，下装 ' + r(b.bottom) + '，鞋子 ' + r(b.shoes) +
+      '，配饰 ' + r(b.acc) + '；四件合计不得超过整套上限 ¥' + cap + '。';
+  }
+
+  function parsePlanText(text) {
+    let t = String(text || '').trim();
+    t = t.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) t = t.slice(a, b + 1);
+    const raw = JSON.parse(t);
+    if (!raw || !Array.isArray(raw.collocation_list) || !raw.collocation_list.length) throw new Error('结构不符');
+    return normalizePlan(raw);
+  }
+
+  let aiPlanBusy = false;
+  async function generateByAI(opts) {
+    const o = opts || {};
+    const btn = o.btn || null;
     const p = readProfile();
     if (!p.budget) { flagMissing('budget', '先选一下整套预算'); return; }
-    if (!p.season) { flagMissing('season', '先选一下季节'); return; }
-    const key = $('#aiKey').value.trim();
-    if (!key) { toast('请先填 API Key；不填就直接用上面的本地规则引擎'); return; }
-    const base = ($('#aiBase').value.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
-    const model = $('#aiModel').value.trim() || 'gpt-4o-mini';
-    const btn = $('#btnAI');
-    const old = btn.textContent;
-    btn.disabled = true; btn.textContent = '生成中…';
+    if (!p.season) { flagMissing('season', '先选一下季节，面料要跟着季节走'); return; }
+    if (aiPlanBusy) { toast('AI 正在生成上一套，请稍候'); return; }
+    showDemoBadge(false);
+    const oldHtml = btn ? btn.innerHTML : '';
+    if (!AI.available()) {
+      toast('AI 服务脚本没加载成功（可能网络受限），已改用本地规则引擎生成');
+      generate(true);
+      return;
+    }
+    aiPlanBusy = true;
+    if (btn) { btn.disabled = true; btn.innerHTML = 'AI 正在搭配…'; }
+    let shown = 0;
     try {
-      const res = await fetch(base + '/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify({
-          model, temperature: 0.7,
-          messages: [
-            { role: 'system', content: ENGINE.SYSTEM_PROMPT },
-            { role: 'user', content: ENGINE.buildUserMessage(p) }
-          ]
-        })
+      const sys = extendPlanPrompt();
+      const guide = budgetGuide(p.budget);
+      const usr = ENGINE.buildUserMessage(p) +
+        '\n整套预算上限：¥' + (CAPS[p.budget] || 600) + '（三件主要单品合计必须 ≤ 该上限，每个单品也不得超过该上限）' +
+        '\n' + guide +
+        (o.again ? '\n这次请换一组与常规思路不同的搭配组合（不同品类或不同配色），仍是 2 套以内。' : '');
+      const text = await AI.run([
+        { role: 'system', content: sys },
+        { role: 'user', content: usr }
+      ], {
+        temperature: o.again ? 0.9 : 0.6,
+        onDelta: (_d, all) => {
+          if (btn && all.length - shown >= 180) {
+            shown = all.length;
+            btn.innerHTML = 'AI 正在搭配… 已生成 ' + shown + ' 字';
+          }
+        }
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      let text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-      text = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-      const raw = JSON.parse(text);
-      if (!raw || !Array.isArray(raw.collocation_list)) throw new Error('结构不符');
-      const warns = render(normalizePlan(raw), p, 'ai');
-      toast(warns.length
-        ? '大模型结果已规范化，但有 ' + warns.length + ' 项不符合硬规则，见结果页提示'
-        : '大模型结果已按严格 JSON 结构规范化，规则校验通过');
+      let plan = parsePlanText(text);
+      let warns = auditPlan(plan, p, 'ai');
+      /* 没过硬规则：带着具体问题让 AI 自纠一次（温度调低），仍不过则换本地规则引擎 */
+      if (warns.length) {
+        try {
+          const fixedText = await AI.run([
+            { role: 'system', content: sys },
+            { role: 'user', content: usr },
+            { role: 'assistant', content: JSON.stringify(plan) },
+            { role: 'user', content: '上面这版没有通过硬规则校验：' + warns.slice(0, 4).join('；') +
+              '。请严格按系统要求与价格区间重写一版完整 JSON：' + guide +
+              ' 只输出 JSON 本体，不要解释。' }
+          ], { temperature: 0.25 });
+          const plan2 = parsePlanText(fixedText);
+          const w2 = auditPlan(plan2, p, 'ai');
+          if (w2.length <= warns.length) { plan = plan2; warns = w2; }
+        } catch (_) { /* 自纠失败则保留第一版，交给下面的兜底判断 */ }
+      }
+      if (warns.length) {
+        toast('AI 方案未通过硬规则校验（' + warns[0] + ' 等），已改用本地规则引擎生成');
+        generate(true);
+        return;
+      }
+      render(plan, p, 'ai');
+      toast('AI 方案已生成 · 预算 / 主色 / 体型硬规则校验通过');
     } catch (e) {
-      toast('接口调用失败：' + e.message + '；已回退到本地规则引擎');
-      render(ENGINE.buildPlan(p, state.variant), p, 'local');
+      if (e && e.name === 'AbortError') { toast('已停止 AI 生成'); return; }
+      const why = (e && (e.message === '结构不符' || e instanceof SyntaxError))
+        ? 'AI 返回格式不完整，已用本地规则引擎生成'
+        : AI.friendly(e) + '，已用本地规则引擎生成';
+      toast(why);
+      generate(true);
     } finally {
-      btn.disabled = false; btn.textContent = old;
+      aiPlanBusy = false;
+      if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
     }
   }
 
@@ -590,22 +983,18 @@
   }
 
   $('#btnGenerate').addEventListener('click', () => {
-    const btn = $('#btnGenerate');
-    btn.disabled = true; btn.textContent = '正在排版…';
-    setTimeout(() => {
-      generate();
-      btn.disabled = false; btn.innerHTML = '生成搭配方案 <span aria-hidden="true">→</span>';
-    }, 160);
+    generateByAI({ btn: $('#btnGenerate') });
   });
   $('#btnDemo').addEventListener('click', () => fillDemo());
   $('#btnReset').addEventListener('click', resetAll);
-  /* 立即体验：预填示例并一键生成，先看结果再改自己的数据 */
+  /* 立即体验：预填示例并让 AI 直接给方案，先看结果再改自己的数据 */
   $('#btnTry').addEventListener('click', () => {
     fillDemo(true);
-    generate();
-    const col = $('.col-result');
-    if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast('已用示例数据生成 · 现在可以慢慢改成你自己的信息');
+    const btn = $('#btnTry');
+    generateByAI({ btn }).then(() => {
+      const col = $('.col-result');
+      if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
   /* 分享：优先系统分享，降级为复制链接 */
   $('#btnShare').addEventListener('click', async () => {
@@ -618,11 +1007,15 @@
     }
     toast(await copyText(url) ? '页面链接已复制，可直接分享' : '复制失败');
   });
-  $('#btnAI').addEventListener('click', generateWithAI);
   $('#tabCards').addEventListener('click', () => switchView('cards'));
   $('#tabJson').addEventListener('click', () => switchView('json'));
   $('#btnRegenerate').addEventListener('click', () => {
-    state.variant += 1; generate(true); toast('换了一组单品组合');
+    const btn = $('#btnRegenerate');
+    if (AI.available()) {
+      generateByAI({ btn, again: true });
+    } else {
+      state.variant += 1; generate(true); toast('换了一组单品组合');
+    }
   });
 
   $('#btnCopyList').addEventListener('click', async () => {
@@ -696,9 +1089,10 @@
     if (e.key === 'Enter') { e.preventDefault(); $('#btnGenerate').click(); }
   }));
 
-  /* 初始：补齐 aria-pressed 与体型模特预览 */
+  /* 初始：补齐 aria-pressed、体型模特预览与 AI 问答 */
   $$('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.classList.contains('is-on'))));
   updateModelPreview();
+  QA.init();
 
   /* 首屏成品：静默预填示例 + 走本地规则引擎渲染一套真实方案。
      不调用大模型、不弹提示、不自动滚动；空状态从此不再出现。 */
