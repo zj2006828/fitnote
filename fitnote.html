@@ -337,6 +337,21 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<div id="lookLightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lookTitle">
+  <div class="lightbox__backdrop" data-close-look></div>
+  <div class="lightbox__panel">
+    <button type="button" class="lightbox__close" data-close-look aria-label="关闭试穿图">×</button>
+    <div class="lightbox__visual"><img id="lookImg" alt="模特试穿效果图"></div>
+    <div class="lightbox__info">
+      <div class="lightbox__kicker">LOOK PREVIEW / 试穿效果</div>
+      <h3 id="lookTitle"></h3>
+      <p id="lookMeta" class="lightbox__meta"></p>
+      <ul id="lookItems" class="lightbox__items"></ul>
+      <p class="lightbox__note" id="lookNote">模特身穿本套同款搭配 · 具体版型与颜色以商品页为准</p>
+    </div>
+  </div>
+</div>
+
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>

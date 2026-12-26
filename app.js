@@ -140,12 +140,17 @@
     const m = matchedModel(p);
     const brief = $('#briefModels');
     if (brief) brief.innerHTML = briefModelsHTML(p);
-    const badge = $('.set__model');
-    if (!badge) return;
-    if (!m.list.length) { badge.hidden = true; return; }
-    badge.hidden = false;
-    badge.innerHTML = '<img src="' + esc(m.list[0].src) + '" alt="' + esc(m.list[0].label) +
-      '体型参考模特"><em>' + esc(m.label) + '体型参考</em>';
+    const badges = $$('.set__model');
+    if (!badges.length) return;
+    badges.forEach(badge => {
+      if (!m.list.length) { badge.hidden = true; return; }
+      badge.hidden = false;
+      badge.dataset.lookModel = m.list[0].src;
+      badge.dataset.lookGender = p.gender || '';
+      const img = badge.querySelector('img');
+      if (img) img.src = m.list[0].src;
+    });
+    TryOn.refresh();
   }
 
   /* ---------- 单品实物参考图 ---------- */
@@ -255,15 +260,90 @@
     if (el) el.hidden = !on;
   }
 
+  /* ---------- NO.007 真实试穿图库：模特身穿搭配方案同款衣服 ---------- */
+  const TryOn = (() => {
+    /* 每条记录是一张完整的「模特身穿同款」实拍/生成整图，按单品组合键精确匹配 */
+    /* 规则引擎全部输出只有 4 种上衣 × 2 种下装 × 2 种鞋 = 16 种组合，这里逐一配齐 */
+    const LOOKS = [
+      { key: 'knit|skirt|sneaker', src: 'assets/look-set1.jpg', gender: '女' },
+      { key: 'shirt|pants|sneaker', src: 'assets/look-set2.jpg', gender: '女' },
+      { key: 'knit|pants|leather', src: 'assets/look-set3.jpg', gender: '女' },
+      { key: 'shirt|skirt|leather', src: 'assets/look-set4.jpg', gender: '女' },
+      { key: 'knit|skirt|leather', src: 'assets/look-set5.jpg', gender: '女' },
+      { key: 'knit|pants|sneaker', src: 'assets/look-set6.jpg', gender: '女' },
+      { key: 'shirt|skirt|sneaker', src: 'assets/look-set7.jpg', gender: '女' },
+      { key: 'jacket|pants|sneaker', src: 'assets/look-set8.jpg', gender: '女' },
+      { key: 'jacket|pants|leather', src: 'assets/look-set9.jpg', gender: '女' },
+      { key: 'jacket|skirt|sneaker', src: 'assets/look-set10.jpg', gender: '女' },
+      { key: 'jacket|skirt|leather', src: 'assets/look-set11.jpg', gender: '女' },
+      { key: 'tee|pants|sneaker', src: 'assets/look-set12.jpg', gender: '女' },
+      { key: 'tee|pants|leather', src: 'assets/look-set13.jpg', gender: '女' },
+      { key: 'tee|skirt|sneaker', src: 'assets/look-set14.jpg', gender: '女' },
+      { key: 'tee|skirt|leather', src: 'assets/look-set15.jpg', gender: '女' },
+      { key: 'shirt|pants|leather', src: 'assets/look-set16.jpg', gender: '女' },
+      /* 男装方案只会出现 8 种组合（不含半身裙），同样逐一套齐 */
+      { key: 'knit|pants|sneaker', src: 'assets/look-m1.jpg', gender: '男' },
+      { key: 'tee|pants|sneaker', src: 'assets/look-m2.jpg', gender: '男' },
+      { key: 'shirt|pants|sneaker', src: 'assets/look-m3.jpg', gender: '男' },
+      { key: 'jacket|pants|sneaker', src: 'assets/look-m4.jpg', gender: '男' },
+      { key: 'jacket|pants|leather', src: 'assets/look-m5.jpg', gender: '男' },
+      { key: 'shirt|pants|leather', src: 'assets/look-m6.jpg', gender: '男' },
+      { key: 'knit|pants|leather', src: 'assets/look-m7.jpg', gender: '男' },
+      { key: 'tee|pants|leather', src: 'assets/look-m8.jpg', gender: '男' }
+    ];
+
+    function find(keys, gender) {
+      if (!keys || keys.length < 3) return null;
+      const sig = keys.slice(0, 3).join('|');
+      const list = LOOKS.filter(l => l.key === sig);
+      if (!list.length) return null;
+      if (gender && gender !== '不限') return list.find(l => l.gender === gender) || null;
+      /* 「不限 / 中性」的服装池与女生共用，直接匹配已备好的同款图 */
+      return list.find(l => l.gender === '女') || list[0] || null;
+    }
+
+    function refresh() {
+      $$('.set__model').forEach(node => {
+        const keys = (node.dataset.lookItems || '').split(',').filter(Boolean);
+        const gender = node.dataset.lookGender || '';
+        const img = node.querySelector('img');
+        const em = node.querySelector('em');
+        if (!img) return;
+        const hit = find(keys, gender);
+        if (hit) {
+          if (img.getAttribute('src') !== hit.src) img.src = hit.src;
+          node.dataset.lookReal = '1';
+          node.title = '点击放大查看模特身穿本套同款搭配';
+          if (em) em.textContent = '同款试穿 · 点击放大';
+        } else {
+          node.dataset.lookReal = '0';
+          node.title = '点击放大查看体型参考模特';
+          if (em) em.textContent = '体型参考 · 点击放大';
+        }
+      });
+    }
+
+    return { refresh, find };
+  })();
+
   /* ---------- 渲染 ---------- */
   function renderSet(s, i, profile) {
     const budgetLabel = W.BUDGETS[profile.budget] ? W.BUDGETS[profile.budget].label : '';
     const tag = (profile.season || '') + ' · ' + budgetLabel;
     const b = budgetInfo(s, profile);
     const mm = matchedModel(profile);
-    const modelBadge = (i === 0 && mm.list.length)
-      ? '<span class="set__model"><img src="' + esc(mm.list[0].src) + '" alt="' + esc(mm.list[0].label) +
-        '体型参考模特"><em>' + esc(mm.label) + '体型参考</em></span>'
+    const lookKeys = (s.item || []).slice(0, 3)
+      .map(it => W.itemImageKey(it.suggest, it.name));
+    const hitLook = TryOn.find(lookKeys, profile.gender);
+    const modelBadge = mm.list.length
+      ? '<button type="button" class="set__model" data-look="' + i +
+        '" data-look-model="' + esc(mm.list[0].src) + '" data-look-items="' + esc(lookKeys.join(',')) +
+        '" data-look-gender="' + esc(profile.gender || '') + '" data-look-real="' + (hitLook ? '1' : '0') +
+        '" title="' + (hitLook ? '点击放大查看模特身穿本套同款搭配' : '点击放大查看体型参考模特') +
+        '" aria-label="查看 SET 0' + (i + 1) + (hitLook ? ' 模特同款试穿大图' : ' 体型参考大图') + '">' +
+        '<img src="' + esc(hitLook ? hitLook.src : mm.list[0].src) +
+        '" alt="SET 0' + (i + 1) + (hitLook ? ' 模特身穿同款搭配图' : ' 体型参考模特图') + '">' +
+        '<em>' + (hitLook ? '同款试穿 · 点击放大' : '体型参考 · 点击放大') + '</em></button>'
       : '';
     const items = (s.item || []).map(it => `
       <div class="item">
@@ -333,6 +413,7 @@
     $('#resultBox').hidden = false;
     $('#resultTools').hidden = false;
     switchView('cards');
+    TryOn.refresh();
     if (!state.booting && window.innerWidth < 1080) $('.col-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return warns;
   }
@@ -535,6 +616,49 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('已下载 fit-note-output.json');
   });
+
+  /* ---------- 试穿大图灯箱 ---------- */
+  let lastLookTrigger = null;
+  function openLook(btn) {
+    const box = $('#lookLightbox');
+    const set = btn.closest('.set');
+    const img = btn.querySelector('img');
+    if (!box || !img) return;
+    lastLookTrigger = btn;
+    const title = set ? ($$('.set__name', set)[0] || {}).textContent || '搭配方案' : '搭配方案';
+    $('#lookImg').src = img.src;
+    $('#lookImg').alt = title + ' 模特试穿效果图';
+    $('#lookTitle').textContent = title;
+    const budgetEl = set ? $$('.set__budget', set)[0] : null;
+    $('#lookMeta').textContent = budgetEl ? budgetEl.textContent.replace(/\s+/g, ' ').trim() : '';
+    const note = $('#lookNote');
+    if (note) note.textContent = btn.dataset.lookReal === '1'
+      ? '模特身穿本套同款搭配 · 具体版型与颜色以商品页为准'
+      : '该组合暂无同款试穿图 · 当前显示体型比例参考';
+    $('#lookItems').innerHTML = set ? $$('.item', set).map(it => {
+      const n = $$('.item__name', it)[0], s = $$('.item__suggest', it)[0], p = $$('.item__price', it)[0];
+      return '<li><b>' + esc(n ? n.textContent : '') + '</b>' +
+        '<span>' + esc(s ? s.textContent : '') + '</span>' +
+        '<em>' + esc(p ? p.textContent : '') + '</em></li>';
+    }).join('') : '';
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+    const closeBtn = $$('.lightbox__close', box)[0];
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeLook() {
+    const box = $('#lookLightbox');
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    document.body.style.overflow = '';
+    if (lastLookTrigger) lastLookTrigger.focus();
+  }
+  $('#viewCards').addEventListener('click', e => {
+    const btn = e.target.closest('.set__model');
+    if (btn) openLook(btn);
+  });
+  $$('[data-close-look]').forEach(el => el.addEventListener('click', closeLook));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLook(); });
 
   /* 表单回车触发生成 */
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); $('#btnGenerate').click(); });
