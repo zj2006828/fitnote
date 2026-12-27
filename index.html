@@ -171,7 +171,7 @@
             </div>
             <div class="model-preview__figures" id="modelFigures"></div>
             <p class="model-preview__hint" id="modelHint">选好上面的体型特点，这里会立刻出现对应身形的参考模特。</p>
-            <p class="model-preview__note">示意图仅用于比例参考，非本人照片；搭配规则按你选的体型同步生效。</p>
+            <p class="model-preview__note">AI 生成示意图 · 模特为 AI 虚拟形象，非实拍、非本人照片，仅用于比例参考；搭配规则按你选的体型同步生效。</p>
           </section>
 
           <fieldset class="field">
@@ -296,6 +296,7 @@
             <strong id="totalStyle"></strong>
           </div>
           <div class="brief__models" id="briefModels"></div>
+          <p class="ai-gen-note">AI 生成示意图 · 本页模特与单品图片均由 AI 生成，非实拍照片</p>
         </div>
 
         <div id="viewJson" class="json-view" hidden>
@@ -369,7 +370,10 @@
   <div class="lightbox__backdrop" data-close-look></div>
   <div class="lightbox__panel">
     <button type="button" class="lightbox__close" data-close-look aria-label="关闭试穿图">×</button>
-    <div class="lightbox__visual"><img id="lookImg" alt="模特试穿效果图"></div>
+    <div class="lightbox__visual">
+      <img id="lookImg" alt="模特试穿效果图">
+      <div class="ai-gen-tag">AI 生成示意图 · 模特与服装均为 AI 生成，非实拍照片</div>
+    </div>
     <div class="lightbox__info">
       <div class="lightbox__kicker">LOOK PREVIEW / 试穿效果</div>
       <h3 id="lookTitle"></h3>

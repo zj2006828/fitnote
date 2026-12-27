@@ -117,8 +117,8 @@
     const m = W.modelAssets(picked, p.gender || '不限');
     fig.innerHTML = m.list.map(f =>
       '<figure class="model-fig">' +
-        '<img src="' + esc(f.src) + '" alt="' + esc(f.label) + '体型参考模特" loading="lazy">' +
-        '<figcaption>' + esc(f.label) + '</figcaption>' +
+        '<img src="' + esc(f.src) + '" alt="' + esc(f.label) + ' AI 生成体型参考示意图" loading="lazy">' +
+        '<figcaption>AI 生成 · ' + esc(f.label) + '</figcaption>' +
       '</figure>').join('');
     hint.hidden = true;
     tag.textContent = m.label;
@@ -129,8 +129,8 @@
     const m = matchedModel(profile);
     return '<span class="brief__models-label">体型参考 / ' + esc(m.label) + '</span>' +
       m.list.map(f =>
-        '<div class="brief__model"><img src="' + esc(f.src) + '" alt="" loading="lazy">' +
-        '<span>' + esc(f.label) + '</span></div>').join('');
+        '<div class="brief__model"><img src="' + esc(f.src) + '" alt="AI 生成体型参考示意图" loading="lazy">' +
+        '<span>AI 生成 · ' + esc(f.label) + '</span></div>').join('');
   }
 
   /* 体型 / 性别变化时同步结果卡与摘要里的模特缩略图，无需重新生成方案 */
@@ -163,7 +163,7 @@
     const key = W.itemImageKey(s, name);
     const src = W.ITEM_IMAGES[key] || W.ITEM_IMAGES.tee;
     return '<div class="item__thumb"><img src="' + esc(src) +
-      '" alt="' + esc(name) + '实物参考图：' + esc(s.slice(0, 42)) + '"></div>';
+      '" alt="' + esc(name) + ' AI 生成实物参考示意图：' + esc(s.slice(0, 42)) + '"></div>';
   }
 
   /* ---------- 整套预算合计 ---------- */
@@ -364,12 +364,12 @@
         if (hit) {
           if (img.getAttribute('src') !== hit.src) img.src = hit.src;
           node.dataset.lookReal = '1';
-          node.title = '点击放大查看模特身穿本套同款搭配';
-          if (em) em.textContent = '同款试穿 · 点击放大';
+          node.title = 'AI 生成示意图：点击放大查看模特身穿本套同款搭配';
+          if (em) em.textContent = 'AI 生成 · 同款试穿 · 点击放大';
         } else {
           node.dataset.lookReal = '0';
-          node.title = '点击放大查看体型参考模特';
-          if (em) em.textContent = '体型参考 · 点击放大';
+          node.title = 'AI 生成示意图：点击放大查看体型参考模特';
+          if (em) em.textContent = 'AI 生成 · 体型参考 · 点击放大';
         }
       });
     }
@@ -391,11 +391,11 @@
       ? '<button type="button" class="set__model" data-look="' + i +
         '" data-look-model="' + esc(mm.list[0].src) + '" data-look-items="' + esc(lookKeys.join(',')) +
         '" data-look-gender="' + esc(profile.gender || '') + '" data-look-tier="' + esc(lookTier) + '" data-look-real="' + (hitLook ? '1' : '0') +
-        '" title="' + (hitLook ? '点击放大查看模特身穿本套同款搭配' : '点击放大查看体型参考模特') +
-        '" aria-label="查看 SET 0' + (i + 1) + (hitLook ? ' 模特同款试穿大图' : ' 体型参考大图') + '">' +
+        '" title="' + (hitLook ? 'AI 生成示意图：点击放大查看模特身穿本套同款搭配' : 'AI 生成示意图：点击放大查看体型参考模特') +
+        '" aria-label="查看 SET 0' + (i + 1) + (hitLook ? ' AI 生成模特同款试穿大图' : ' AI 生成体型参考大图') + '">' +
         '<img src="' + esc(hitLook ? hitLook.src : mm.list[0].src) +
-        '" alt="SET 0' + (i + 1) + (hitLook ? ' 模特身穿同款搭配图' : ' 体型参考模特图') + '">' +
-        '<em>' + (hitLook ? '同款试穿 · 点击放大' : '体型参考 · 点击放大') + '</em></button>'
+        '" alt="SET 0' + (i + 1) + (hitLook ? ' AI 生成模特身穿同款搭配示意图' : ' AI 生成体型参考模特示意图') + '">' +
+        '<em>' + (hitLook ? 'AI 生成 · 同款试穿 · 点击放大' : 'AI 生成 · 体型参考 · 点击放大') + '</em></button>'
       : '';
     const items = (s.item || []).map(it => `
       <div class="item">
@@ -427,6 +427,7 @@
           ${colorSwatchesHTML(s)}
         </div>
         <div class="items">${items}</div>
+        <p class="ai-gen-note">AI 生成示意图 · 本套模特试穿图与单品参考图均由 AI 生成，非实拍照片</p>
         <div class="set__reason">${esc(s.suitable_reason)}</div>
         <div class="set__foot">
           <div class="note-box">
